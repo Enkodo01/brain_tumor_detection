@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+
+# Dataset
+dataset/
+
+# Model & Results
+*.keras
+*.h5
+*.png
+!sample_images.png
+!confusion_matrix.png
+!training_history.png
+
+# IDEs
+.DS_Store
+.vscode/
+.idea/
