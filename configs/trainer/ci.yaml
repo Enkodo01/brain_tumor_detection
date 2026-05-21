@@ -1,0 +1,12 @@
+# @package trainer
+_target_: lightning.Trainer
+accelerator: cpu
+devices: 1
+max_epochs: 1
+limit_train_batches: 2
+limit_val_batches: 2
+limit_test_batches: 2
+log_every_n_steps: 1
+precision: 32
+enable_checkpointing: false
+enable_progress_bar: false

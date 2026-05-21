@@ -1,0 +1,8 @@
+# @package _global_
+defaults:
+  - override /data: brats21
+  - override /model: unet2d
+  - override /trainer: gpu
+
+seed: 0
+test: false

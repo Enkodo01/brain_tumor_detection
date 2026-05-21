@@ -1,0 +1,16 @@
+# @package data
+# Data config for the legacy 3-layer CNN baseline: 128×128, scaled to [0, 1] to
+# match the original Keras model's input distribution.
+_target_: src.data.datamodule.KaggleClsDataModule
+root: ${oc.env:KAGGLE_BRAIN_ROOT,dataset}
+batch_size: 32
+num_workers: 4
+val_fraction: 0.2
+seed: ${seed}
+persistent_workers: true
+train_transform:
+  _target_: src.data.cls_transforms.baseline_train_transforms
+  img_size: 128
+eval_transform:
+  _target_: src.data.cls_transforms.baseline_eval_transforms
+  img_size: 128

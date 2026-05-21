@@ -1,0 +1,12 @@
+# @package _global_
+defaults:
+  - _self_
+  - data: kaggle4_baseline
+  - model: cnn_baseline
+  - trainer: default
+  - logger: csv
+  - experiment: null
+
+seed: 0
+ckpt_path: null
+test: true

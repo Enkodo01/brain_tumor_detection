@@ -4,19 +4,44 @@ __pycache__/
 *$py.class
 .venv/
 env/
+*.egg-info/
+build/
+dist/
 
-# Dataset
+# Tooling caches
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Data (never commit raw imaging data)
 dataset/
+data/raw/
+data/processed/
+data/cache/
 
-# Model & Results
+# Trained models
 *.keras
 *.h5
-*.png
-!sample_images.png
-!confusion_matrix.png
-!training_history.png
+*.ckpt
+*.pt
+*.pth
+checkpoints/
 
-# IDEs
+# Experiment tracking & Lightning/Hydra outputs
+wandb/
+outputs/
+multirun/
+lightning_logs/
+
+# IDEs / OS
 .DS_Store
 .vscode/
 .idea/
+
+# Claude Code
+.claude/
+
+# Allow committed result assets
+!assets/**/*.png
+
+HANDOFF.md

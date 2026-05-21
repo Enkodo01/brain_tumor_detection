@@ -1,0 +1,4 @@
+# @package logger
+_target_: lightning.pytorch.loggers.CSVLogger
+save_dir: outputs/csv
+name: ${now:%Y-%m-%d_%H-%M-%S}

@@ -1,0 +1,6 @@
+# @package logger
+_target_: lightning.pytorch.loggers.WandbLogger
+project: brain-tumor-detection
+name: ${now:%Y-%m-%d_%H-%M-%S}
+save_dir: outputs/wandb
+log_model: false

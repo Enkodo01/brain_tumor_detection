@@ -1,0 +1,16 @@
+# @package data
+# Kaggle 4-class with albumentations augmentation and ImageNet normalization,
+# sized for timm pretrained backbones (224×224).
+_target_: src.data.datamodule.KaggleClsDataModule
+root: ${oc.env:KAGGLE_BRAIN_ROOT,dataset}
+batch_size: 32
+num_workers: 4
+val_fraction: 0.2
+seed: ${seed}
+persistent_workers: true
+train_transform:
+  _target_: src.data.cls_transforms.train_transforms
+  img_size: 224
+eval_transform:
+  _target_: src.data.cls_transforms.eval_transforms
+  img_size: 224

@@ -1,0 +1,7 @@
+# @package _global_
+defaults:
+  - override /data: kaggle4_aug
+  - override /model: effnet_b0
+  - override /trainer: gpu
+
+seed: 0

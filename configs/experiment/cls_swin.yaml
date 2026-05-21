@@ -1,0 +1,7 @@
+# @package _global_
+defaults:
+  - override /data: kaggle4_aug
+  - override /model: swin_tiny
+  - override /trainer: gpu
+
+seed: 0

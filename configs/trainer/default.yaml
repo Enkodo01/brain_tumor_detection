@@ -1,0 +1,12 @@
+# @package trainer
+# Safe defaults: works on CPU, CUDA, and MPS without modification.
+# For CUDA AMP speedup, override with `trainer=gpu`.
+# For Apple Silicon, override with `trainer=mps` (same as default but explicit).
+_target_: lightning.Trainer
+accelerator: auto
+devices: auto
+max_epochs: 30
+precision: 32
+log_every_n_steps: 20
+deterministic: warn
+gradient_clip_val: 1.0

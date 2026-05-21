@@ -1,0 +1,178 @@
+"""Lightning DataModules for both tasks.
+
+Kept lightweight: dataset construction and transform pipelines live in their own modules.
+The DataModules handle splits, DataLoader wiring, and num_workers concerns.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import lightning as L
+import numpy as np
+from sklearn.model_selection import train_test_split
+from torch.utils.data import DataLoader, Subset
+
+from src.data.brats import BraTSCase, build_monai_dicts, discover_brats_cases
+from src.data.kaggle_cls import KaggleClsDataset
+
+
+class KaggleClsDataModule(L.LightningDataModule):
+    """Kaggle 4-class brain MRI classification.
+
+    Setup creates train/val by stratified split on the ``Training`` folder
+    (``val_fraction``) and uses ``Testing`` as the test set. The held-out test
+    set must only be touched once, after model selection on val.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        train_transform: Callable | None = None,
+        eval_transform: Callable | None = None,
+        batch_size: int = 32,
+        num_workers: int = 4,
+        val_fraction: float = 0.2,
+        seed: int = 0,
+        persistent_workers: bool = True,
+    ) -> None:
+        super().__init__()
+        self.root = Path(root)
+        self.train_transform = train_transform
+        self.eval_transform = eval_transform
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        self.val_fraction = val_fraction
+        self.seed = seed
+        self.persistent_workers = persistent_workers and num_workers > 0
+
+        self._train: Subset | None = None
+        self._val: Subset | None = None
+        self._test: KaggleClsDataset | None = None
+
+    def setup(self, stage: str | None = None) -> None:
+        if stage in (None, "fit", "validate"):
+            full = KaggleClsDataset(self.root, split="Training", transform=None)
+            labels = full.labels()
+            idx_train, idx_val = train_test_split(
+                np.arange(len(full)),
+                test_size=self.val_fraction,
+                random_state=self.seed,
+                stratify=labels,
+            )
+            # Two thin views with different transforms, sharing the underlying file list.
+            train_view = KaggleClsDataset(
+                self.root, split="Training", transform=self.train_transform
+            )
+            val_view = KaggleClsDataset(self.root, split="Training", transform=self.eval_transform)
+            self._train = Subset(train_view, idx_train.tolist())
+            self._val = Subset(val_view, idx_val.tolist())
+
+        if stage in (None, "test", "predict"):
+            self._test = KaggleClsDataset(self.root, split="Testing", transform=self.eval_transform)
+
+    def _loader(self, ds: Any, shuffle: bool) -> DataLoader:
+        return DataLoader(
+            ds,
+            batch_size=self.batch_size,
+            shuffle=shuffle,
+            num_workers=self.num_workers,
+            pin_memory=True,
+            persistent_workers=self.persistent_workers,
+        )
+
+    def train_dataloader(self) -> DataLoader:
+        assert self._train is not None
+        return self._loader(self._train, shuffle=True)
+
+    def val_dataloader(self) -> DataLoader:
+        assert self._val is not None
+        return self._loader(self._val, shuffle=False)
+
+    def test_dataloader(self) -> DataLoader:
+        assert self._test is not None
+        return self._loader(self._test, shuffle=False)
+
+
+class BraTSDataModule(L.LightningDataModule):
+    """BraTS 2021 segmentation DataModule.
+
+    MONAI imports happen in :meth:`setup` so this class can be unit-tested without the
+    ``[seg]`` extras present. Real runs require ``pip install -e .[seg]``.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        train_transform_factory: Callable[[], Any] | None = None,
+        val_transform_factory: Callable[[], Any] | None = None,
+        batch_size: int = 1,
+        num_workers: int = 4,
+        val_fraction: float = 0.1,
+        cache_rate: float = 0.0,
+        seed: int = 0,
+        persistent_workers: bool = True,
+    ) -> None:
+        super().__init__()
+        self.root = Path(root)
+        self.train_transform_factory = train_transform_factory
+        self.val_transform_factory = val_transform_factory
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        self.val_fraction = val_fraction
+        self.cache_rate = cache_rate
+        self.seed = seed
+        self.persistent_workers = persistent_workers and num_workers > 0
+
+        self._train_ds: Any = None
+        self._val_ds: Any = None
+        self.cases: list[BraTSCase] = []
+
+    def setup(self, stage: str | None = None) -> None:
+        from monai.data import CacheDataset
+
+        self.cases = discover_brats_cases(self.root)
+        labelled = [c for c in self.cases if c.seg_path is not None]
+        if not labelled:
+            raise RuntimeError(f"No labelled BraTS cases found under {self.root}")
+
+        rng = np.random.default_rng(self.seed)
+        idx = np.arange(len(labelled))
+        rng.shuffle(idx)
+        n_val = max(1, int(len(idx) * self.val_fraction))
+        val_idx, train_idx = idx[:n_val], idx[n_val:]
+        train_records = build_monai_dicts([labelled[i] for i in train_idx])
+        val_records = build_monai_dicts([labelled[i] for i in val_idx])
+
+        train_tx = (
+            self.train_transform_factory() if self.train_transform_factory is not None else None
+        )
+        val_tx = self.val_transform_factory() if self.val_transform_factory is not None else None
+
+        self._train_ds = CacheDataset(
+            data=train_records, transform=train_tx, cache_rate=self.cache_rate
+        )
+        self._val_ds = CacheDataset(data=val_records, transform=val_tx, cache_rate=self.cache_rate)
+
+    def train_dataloader(self) -> DataLoader:
+        return DataLoader(
+            self._train_ds,
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=self.num_workers,
+            pin_memory=True,
+            persistent_workers=self.persistent_workers,
+        )
+
+    def val_dataloader(self) -> DataLoader:
+        # Batch size 1: validation does sliding-window inference on full volumes.
+        return DataLoader(
+            self._val_ds,
+            batch_size=1,
+            shuffle=False,
+            num_workers=self.num_workers,
+            pin_memory=True,
+            persistent_workers=self.persistent_workers,
+        )

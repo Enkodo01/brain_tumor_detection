@@ -1,0 +1,22 @@
+# @package model
+_target_: src.lit.cls_module.ClassificationModule
+num_classes: 4
+class_weights: null
+label_smoothing: 0.1
+model:
+  _target_: src.models.classification.timm_backbone.TimmBackbone
+  model_name: vit_small_patch16_224
+  num_classes: 4
+  pretrained: true
+  drop_rate: 0.1
+  drop_path_rate: 0.1
+  in_chans: 3
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 5.0e-5
+  weight_decay: 5.0e-2
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: 30

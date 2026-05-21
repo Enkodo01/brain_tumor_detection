@@ -1,0 +1,9 @@
+# @package trainer
+# Apple Silicon GPU via Metal Performance Shaders.
+# MPS does not support PyTorch autocast — keep precision=32.
+defaults:
+  - default
+
+accelerator: mps
+devices: 1
+precision: 32

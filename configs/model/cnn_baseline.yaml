@@ -1,0 +1,15 @@
+# @package model
+_target_: src.lit.cls_module.ClassificationModule
+num_classes: 4
+class_weights: null
+label_smoothing: 0.0
+model:
+  _target_: src.models.classification.baseline_cnn.BaselineCNN
+  num_classes: 4
+  in_channels: 3
+  img_size: 128
+optimizer:
+  _target_: torch.optim.Adam
+  _partial_: true
+  lr: 1.0e-3
+scheduler: null
