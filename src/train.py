@@ -76,9 +76,18 @@ def main(cfg: DictConfig) -> None:
         except Exception as e:
             print(f"[train] could not log hyperparameters: {e}")
 
-    trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
-    if cfg.get("test", False):
-        trainer.test(model=model, datamodule=datamodule)
+    try:
+        trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
+        if cfg.get("test", False):
+            trainer.test(model=model, datamodule=datamodule)
+    finally:
+        # Required for Hydra multirun: without an explicit finish(), the next
+        # task in the same process can attach to the previous wandb run.
+        if logger and hasattr(logger, "experiment") and hasattr(logger.experiment, "finish"):
+            try:
+                logger.experiment.finish()
+            except Exception as e:
+                print(f"[train] logger finish failed: {e}")
 
 
 if __name__ == "__main__":

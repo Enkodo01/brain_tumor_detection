@@ -1,6 +1,7 @@
 # @package logger
 _target_: lightning.pytorch.loggers.WandbLogger
 project: brain-tumor-detection
-name: ${now:%Y-%m-%d_%H-%M-%S}
+# ${now} is fixed at app start; ${seed} differs across multirun tasks → unique per run.
+name: ${now:%Y%m%d-%H%M%S}-seed${seed}
 save_dir: outputs/wandb
 log_model: false
