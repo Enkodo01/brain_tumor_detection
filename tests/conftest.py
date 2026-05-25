@@ -35,14 +35,14 @@ def kaggle_root(tmp_path: Path) -> Iterator[Path]:
 
 @pytest.fixture()
 def brats_label_tensor() -> object:
-    """A small integer tensor exercising the raw BraTS label set {0, 1, 2, 4}."""
+    """A small integer tensor exercising the BraTS 2023 label set {0, 1, 2, 3}."""
     import torch
 
     return torch.tensor(
         [
-            [0, 1, 2, 4],
-            [4, 2, 1, 0],
-            [0, 0, 4, 4],
+            [0, 1, 2, 3],
+            [3, 2, 1, 0],
+            [0, 0, 3, 3],
         ],
         dtype=torch.int64,
     )

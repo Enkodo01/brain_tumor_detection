@@ -1,8 +1,14 @@
 # @package _global_
 defaults:
-  - override /data: brats21
+  - override /data: brats_gli
   - override /model: unet2d
   - override /trainer: gpu
 
 seed: 0
 test: false
+
+# BraTS sliding-window validation is slow; run it every 5 epochs.
+# Kept on the same schedule as the 3D rows so the ablation is comparable.
+trainer:
+  check_val_every_n_epoch: 5
+  max_epochs: 100

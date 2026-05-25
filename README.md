@@ -10,7 +10,7 @@ and studies whether they help each other:
 1. **Classification** of T1-weighted MRI slices into four classes — *glioma*, *meningioma*,
    *no tumor*, *pituitary* — on the Kaggle Brain Tumor MRI dataset.
 2. **Segmentation** of three nested tumor regions — *whole tumor (WT)*, *tumor core (TC)*,
-   *enhancing tumor (ET)* — on BraTS 2021.
+   *enhancing tumor (ET)* — on BraTS-GLI 2023 (adult glioma cohort).
 3. A **multi-task learning** experiment (cls + seg) testing the question above.
 
 **Not for clinical use.** This is a research showcase. The trained models have no
@@ -23,9 +23,147 @@ regulatory clearance and must not inform medical decisions.
 | Phase | Scope | Status |
 |------:|-------|--------|
 | 0 | PyTorch + Lightning + Hydra + W&B foundation; thin vertical slice on both tasks; tests + CI | Done |
-| 1 | Classification depth: EfficientNet-B0, ViT-Small/16, Swin-Tiny; calibration (temperature scaling, ECE); uncertainty (MC Dropout, deep ensembles); explainability (Grad-CAM, attention rollout); paired significance tests | Done (code); training runs pending |
-| 2 | BraTS 2021 segmentation: 3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 | Pending |
+| 1 | Classification depth: EfficientNet-B0, ViT-Small/16, Swin-Tiny; 3-seed sweep; temperature-scaling calibration | Done |
+| 2 | BraTS-GLI 2023 segmentation: 3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 | In progress (code complete, awaiting data + GPU sweep) |
 | 3 | MTL experiment + headline results table + model card | Pending |
+
+---
+
+## Phase 1 results — classification
+
+Three seeds per architecture (12 runs total), 30 epochs each. The pretrained
+backbones (EfficientNet-B0, ViT-Small/16, Swin-Tiny) are fine-tuned at 224 px with
+label smoothing α = 0.1; the baseline CNN is trained from scratch at 128 px with
+α = 0. Test set is the Kaggle "Testing" split (1600 images), touched once per
+model after seed-averaged model selection.
+
+### Headline table
+
+| Model | Test acc (%) | Test F1 | Test AUROC | Test ECE | n |
+|---|---:|---:|---:|---:|---:|
+| Baseline CNN (3-layer, no pretraining) | 91.7 ± 1.3 | 0.916 ± 0.013 | 0.971 ± 0.001 | 0.069 ± 0.013 | 3 |
+| EfficientNet-B0 (ImageNet) | 95.4 ± 0.1 | 0.953 ± 0.001 | 0.988 ± 0.003 | 0.064 ± 0.003 | 3 |
+| ViT-Small/16 (ImageNet) | 96.0 ± 0.2 | 0.959 ± 0.002 | 0.988 ± 0.003 | 0.048 ± 0.001 | 3 |
+| **Swin-Tiny (ImageNet)** | **96.3 ± 0.2** | **0.962 ± 0.002** | **0.993 ± 0.001** | **0.044 ± 0.002** | 3 |
+
+Swin-Tiny wins on every metric, but the gaps between the three pretrained
+architectures are small (≤1 pp accuracy, ≤0.005 AUROC). The interesting axis is
+calibration.
+
+### Calibration — temperature scaling
+
+Single-parameter temperature scaling (Guo et al., 2017) fit by L-BFGS on the
+validation NLL. Temperature does not change argmax, so accuracy is identical
+before and after.
+
+| Model | Mean T | Test ECE before | Test ECE after | Δ |
+|---|---:|---:|---:|---:|
+| Baseline CNN | **1.33** | 0.069 | 0.063 | ~1.1× |
+| EfficientNet-B0 | 0.84 | 0.064 | 0.034 | 1.9× |
+| ViT-Small/16 | 0.85 | 0.048 | 0.019 | 2.5× |
+| Swin-Tiny | 0.84 | 0.044 | **0.012** | **3.7×** |
+
+**The label-smoothing inversion.** The baseline CNN (no label smoothing) is
+mildly *over*confident: optimal T > 1, which softens the distribution. The
+three pretrained models (label smoothing α = 0.1) are *under*confident: optimal
+T < 1, which sharpens. Same temperature-scaling fix, opposite direction —
+driven entirely by whether the model was trained against one-hot or smoothed
+targets. Temperature scaling reduces test ECE by 3.7× on the best model
+(Swin-Tiny: 0.044 → 0.012). Per-seed reliability diagrams for every (model,
+seed) pair are in `assets/calibration/`.
+
+![Per-seed accuracy and ECE across architectures](assets/phase1_per_seed_scatter.png)
+
+### Statistical significance (paired McNemar)
+
+Pairwise McNemar test (exact mid-P, two-sided) on the test set. `b` and `c` are the
+counts of discordant predictions: A-correct/B-wrong and A-wrong/B-correct.
+
+| Model A | Model B | acc(A) | acc(B) | b | c | p |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline | EfficientNet | 0.931 | 0.953 | 7 | 43 | **< 0.0001** |
+| Baseline | ViT | 0.931 | 0.959 | 7 | 53 | **< 0.0001** |
+| Baseline | Swin | 0.931 | 0.960 | 9 | 56 | **< 0.0001** |
+| EfficientNet | ViT | 0.953 | 0.959 | 7 | 17 | **0.043** |
+| EfficientNet | Swin | 0.953 | 0.960 | 8 | 19 | **0.036** |
+| ViT | Swin | 0.959 | 0.960 | 8 | 9 | 0.815 |
+
+**Finding.** Swin-Tiny's nominal +0.3 pp lead over ViT-Small is *not* statistically
+significant (p = 0.81). The two attention-based architectures are tied; both
+significantly outperform EfficientNet (p ≈ 0.04), which in turn significantly
+outperforms the baseline (p ≪ 0.001). The "best architecture" question collapses
+into "any pretrained attention model wins; the rest is noise."
+
+### Uncertainty — deep ensembles + MC Dropout
+
+Two posterior approximations: a deep ensemble across the three training seeds,
+and MC Dropout (10–20 stochastic forward passes on seed = 0). Reported as test-set
+means of predictive entropy *H* (total uncertainty) and mutual information *MI*
+between members (epistemic only).
+
+| Model | Ens acc | Ens H | Ens MI | MC H | MC MI |
+|---|---:|---:|---:|---:|---:|
+| Baseline CNN | 0.929 | 0.083 | **0.047** | — | — |
+| EfficientNet-B0 | 0.956 | 0.378 | 0.006 | 0.375 | 0.002 |
+| ViT-Small/16 | 0.960 | 0.351 | 0.009 | 0.367 | 0.008 |
+| Swin-Tiny | **0.963** | 0.348 | 0.008 | 0.368 | 0.008 |
+
+MC Dropout is unavailable for the baseline (no `nn.Dropout` in the legacy 3-layer
+architecture). The deep ensemble lifts test accuracy by +1.2 pp on baseline,
++0.3 pp on Swin — diminishing returns as the single-seed model gets stronger.
+
+**Finding.** The baseline has *low* total entropy but *high* epistemic MI: each
+individual seed is confidently wrong in different places, so independent seeds
+disagree a lot. The label-smoothed pretrained models invert this — high H, low
+MI: the three seeds basically converge to the same solution, and the residual
+uncertainty is mostly the smoothing-induced floor. This is the same calibration
+signature as the temperature reversal above, viewed through a different lens.
+
+### Qualitative explainability
+
+Five examples per class with the appropriate saliency overlay: Grad-CAM for
+CNN/EfficientNet/Swin (target = last conv / last LayerNorm), Abnar-Zuidema
+attention rollout for ViT.
+
+| Baseline CNN | EfficientNet-B0 |
+|---|---|
+| ![](assets/qual/baseline.png) | ![](assets/qual/effnet.png) |
+| **ViT-Small/16 (attention rollout)** | **Swin-Tiny** |
+| ![](assets/qual/vit.png) | ![](assets/qual/swin.png) |
+
+The baseline localizes to brain regions for *meningioma* / *pituitary* but
+frequently attends to the image periphery for *glioma* — likely a marker
+mining low-level texture statistics rather than tumor structure. The
+ImageNet-pretrained models attend more uniformly across the brain. ViT's
+attention rollout shows scattered global tokens, consistent with its lack of
+locality prior; Swin's Grad-CAM heatmap is diffuse because the last-stage
+norm operates on already-pooled features (better localization would require
+a stage-2 hook — left as a known limitation).
+
+### Reproducing these numbers
+
+```bash
+# 4 architectures x 3 seeds (needs a CUDA GPU; ~6-10 GPU-hours on RTX 3090/4090)
+LOGGER=wandb bash scripts/run_cls_sweep.sh
+
+# Pull runs from W&B, build mean+/-std table, save per-seed scatter
+.venv/bin/jupyter lab notebooks/01_classification_results.ipynb
+
+# Per checkpoint: fit temperature scaling on val, evaluate ECE before/after on test
+.venv/bin/python -m scripts.eval_calibration \
+    experiment=cls_swin \
+    ckpt_path='outputs_runpod/wandb/<project>/<run_id>/checkpoints/epoch\=29-step\=4200.ckpt' \
+    tag=swin_seed0
+
+# All-pairs McNemar between architectures (auto-discovers ckpts from calibration JSONs)
+.venv/bin/python -m scripts.eval_significance
+
+# Per architecture: deep ensemble + MC Dropout uncertainty
+.venv/bin/python -m scripts.eval_uncertainty experiment=cls_swin arch=swin
+
+# Per architecture: Grad-CAM / attention rollout qualitative overlays
+.venv/bin/python -m scripts.eval_explain experiment=cls_swin arch=swin
+```
 
 The full plan is checked into `/Users/moi/.claude/plans/` — see the `Decisions (locked)`
 section there for design rationale.
@@ -67,8 +205,10 @@ LOGGER=wandb bash scripts/run_cls_sweep.sh
 # 3-seed sweep, single architecture
 python -m src.train -m experiment=cls_effnet seed=0,1,2 logger=wandb
 
-# Segmentation thin slice (2D U-Net) — requires the [seg] extras and BraTS data
-python -m src.train experiment=seg_baseline trainer=gpu
+# Segmentation — requires the [seg] extras and BraTS data (see data/README.md)
+python -m src.train experiment=seg_baseline      trainer=gpu  # 2D U-Net ablation
+python -m src.train experiment=seg_unet3d        trainer=gpu  # 3D U-Net
+python -m src.train experiment=seg_swin_unetr    trainer=gpu  # Swin-UNETR
 ```
 
 ### Tests
@@ -107,16 +247,18 @@ This repository **does not redistribute imaging data**. Download instructions:
 
 * **Kaggle Brain Tumor MRI (4-class)** — extract under `dataset/` so the layout matches
   `dataset/Training/{glioma,meningioma,notumor,pituitary}/` and `dataset/Testing/...`.
-* **BraTS 2021 (RSNA-ASNR-MICCAI Brain Tumor Segmentation Challenge)** — register on
-  Synapse to access the data; extract under `data/brats2021/<case_id>/`. Each case
-  directory must contain four NIfTI modalities (`*_t1.nii.gz`, `*_t1ce.nii.gz`,
-  `*_t2.nii.gz`, `*_flair.nii.gz`) and a segmentation file (`*_seg.nii.gz`).
+* **BraTS-GLI 2023 (Adult Glioma sub-challenge of RSNA-ASNR-MICCAI BraTS 2023)** —
+  register on Synapse to access the data; extract under `data/brats2023_gli/<case_id>/`.
+  Each case directory must contain four NIfTI modalities (`*-t1n.nii.gz`,
+  `*-t1c.nii.gz`, `*-t2w.nii.gz`, `*-t2f.nii.gz`) and a segmentation file
+  (`*-seg.nii.gz`). See `data/README.md` for the full download recipe and the
+  2023 label-scheme change (ET is label `3`, not `4`).
 
 Use environment variables to point the datamodules at non-default locations:
 
 ```bash
 export KAGGLE_BRAIN_ROOT=/data/kaggle/brain
-export BRATS_ROOT=/data/brats2021
+export BRATS_ROOT=/data/brats2023_gli
 ```
 
 ---

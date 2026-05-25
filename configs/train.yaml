@@ -10,3 +10,16 @@ defaults:
 seed: 0
 ckpt_path: null
 test: true
+
+# Eval-only fields (used by scripts/eval_*.py, ignored by train).
+tag: null
+eval_out_dir: assets/calibration
+arch: null
+n_mc: 20
+n_per_class: 5
+cal_dir: assets/calibration
+unc_out_dir: assets/uncertainty
+qual_out_dir: assets/qual
+sig_seed: 0
+sig_out_dir: assets/significance
+archs: null

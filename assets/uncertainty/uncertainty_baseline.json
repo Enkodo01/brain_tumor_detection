@@ -1,0 +1,12 @@
+{
+  "arch": "baseline",
+  "n_mc_samples": 20,
+  "n_ensemble_members": 3,
+  "n_test": 1600,
+  "deep_ensemble": {
+    "test_acc": 0.9293749928474426,
+    "mean_predictive_entropy": 0.0833003968000412,
+    "mean_expected_entropy": 0.03644956275820732,
+    "mean_mutual_information": 0.04685084521770477
+  }
+}

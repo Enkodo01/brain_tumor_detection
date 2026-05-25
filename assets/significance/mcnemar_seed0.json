@@ -1,0 +1,62 @@
+[
+  {
+    "a": "baseline",
+    "b": "effnet",
+    "acc_a": 0.930625,
+    "acc_b": 0.953125,
+    "b_count": 7.0,
+    "c_count": 43.0,
+    "statistic": 24.5,
+    "p_value": 1.2115257419509362e-07
+  },
+  {
+    "a": "baseline",
+    "b": "vit",
+    "acc_a": 0.930625,
+    "acc_b": 0.959375,
+    "b_count": 7.0,
+    "c_count": 53.0,
+    "statistic": 33.75,
+    "p_value": 4.32210722073334e-10
+  },
+  {
+    "a": "baseline",
+    "b": "swin",
+    "acc_a": 0.930625,
+    "acc_b": 0.96,
+    "b_count": 9.0,
+    "c_count": 56.0,
+    "statistic": 32.55384615384615,
+    "p_value": 1.1827848105236058e-09
+  },
+  {
+    "a": "effnet",
+    "b": "vit",
+    "acc_a": 0.953125,
+    "acc_b": 0.959375,
+    "b_count": 7.0,
+    "c_count": 17.0,
+    "statistic": 3.375,
+    "p_value": 0.043285250663757324
+  },
+  {
+    "a": "effnet",
+    "b": "swin",
+    "acc_a": 0.953125,
+    "acc_b": 0.96,
+    "b_count": 8.0,
+    "c_count": 19.0,
+    "statistic": 3.7037037037037037,
+    "p_value": 0.03569813817739487
+  },
+  {
+    "a": "vit",
+    "b": "swin",
+    "acc_a": 0.959375,
+    "acc_b": 0.96,
+    "b_count": 8.0,
+    "c_count": 9.0,
+    "statistic": 0.0,
+    "p_value": 0.8145294189453125
+  }
+]

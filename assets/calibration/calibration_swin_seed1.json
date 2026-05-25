@@ -1,0 +1,14 @@
+{
+  "tag": "swin_seed1",
+  "ckpt_path": "outputs_runpod/wandb/brain-tumor-detection/qr5hyi0l/checkpoints/epoch=29-step=4200.ckpt",
+  "temperature": 0.8414572477340698,
+  "n_val": 1120,
+  "n_test": 1600,
+  "test_ece_before": 0.04527655098587278,
+  "test_ece_after": 0.01339548096060749,
+  "test_acc_before": 0.9637500047683716,
+  "test_acc_after": 0.9637500047683716,
+  "reliability_plot": "assets/calibration/reliability_swin_seed1.png",
+  "missing_keys": [],
+  "unexpected_keys": []
+}

@@ -44,7 +44,7 @@ cls = [
     "grad-cam>=1.5",
 ]
 seg = [
-    "monai>=1.3",
+    "monai>=1.5",
     "nibabel>=5.2",
     "einops>=0.7",
 ]

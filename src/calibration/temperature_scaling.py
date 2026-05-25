@@ -46,8 +46,10 @@ class TemperatureScaler(nn.Module):
             max_iter: L-BFGS iterations.
             lr: L-BFGS step size.
         """
-        logits = logits.detach().float()
-        labels = labels.detach().long()
+        # .clone() strips the inference-mode flag set by @torch.inference_mode()
+        # callers; without it, L-BFGS can't save the tensor for backward.
+        logits = logits.detach().clone().float()
+        labels = labels.detach().clone().long()
         nll = nn.CrossEntropyLoss()
         optimizer = torch.optim.LBFGS([self.log_temperature], lr=lr, max_iter=max_iter)
 

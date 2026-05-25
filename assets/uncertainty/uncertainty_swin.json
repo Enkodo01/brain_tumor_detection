@@ -1,0 +1,18 @@
+{
+  "arch": "swin",
+  "n_mc_samples": 10,
+  "n_ensemble_members": 3,
+  "n_test": 1600,
+  "deep_ensemble": {
+    "test_acc": 0.9631249904632568,
+    "mean_predictive_entropy": 0.3479304909706116,
+    "mean_expected_entropy": 0.3399427533149719,
+    "mean_mutual_information": 0.00798778422176838
+  },
+  "mc_dropout_seed0": {
+    "test_acc": 0.9599999785423279,
+    "mean_predictive_entropy": 0.36750519275665283,
+    "mean_expected_entropy": 0.3596133887767792,
+    "mean_mutual_information": 0.007891804911196232
+  }
+}

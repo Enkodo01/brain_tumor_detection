@@ -1,19 +1,34 @@
-"""BraTS 2021 segmentation dataset.
+"""BraTS-GLI 2023 segmentation dataset (adult glioma).
 
-BraTS 2021 ships with labels {0, 1, 2, 4}:
+BraTS 2023 reorganized the challenge into sub-cohorts (GLI, MEN, MET, PED, SSA)
+and changed the label scheme from {0, 1, 2, 4} (2020-2021) to {0, 1, 2, 3}:
 
 * 0 — background
 * 1 — necrotic tumor core (NCR)
 * 2 — peritumoral edematous/invaded tissue (ED)
-* 4 — GD-enhancing tumor (ET)
+* 3 — GD-enhancing tumor (ET)
 
 Per the BraTS challenge spec, models are evaluated on three nested regions:
 
-* WT (whole tumor)        = NCR | ED | ET  = {1, 2, 4}
-* TC (tumor core)         = NCR | ET       = {1, 4}
-* ET (enhancing tumor)    = ET             = {4}
+* WT (whole tumor)        = NCR | ED | ET  = {1, 2, 3}
+* TC (tumor core)         = NCR | ET       = {1, 3}
+* ET (enhancing tumor)    = ET             = {3}
 
 The label conversion happens in :func:`labels_to_brats_regions` and is unit tested.
+
+The on-disk layout is::
+
+    <root>/
+      BraTS-GLI-<id>-<timepoint>/
+        BraTS-GLI-<id>-<timepoint>-t1n.nii.gz
+        BraTS-GLI-<id>-<timepoint>-t1c.nii.gz
+        BraTS-GLI-<id>-<timepoint>-t2w.nii.gz
+        BraTS-GLI-<id>-<timepoint>-t2f.nii.gz
+        BraTS-GLI-<id>-<timepoint>-seg.nii.gz
+
+Modality codes changed from 2021 (`t1` → `t1n`, `t1ce` → `t1c`, `t2` → `t2w`,
+`flair` → `t2f`) and the file-name separator between case ID and modality is
+now a dash (was an underscore).
 """
 
 from __future__ import annotations
@@ -29,16 +44,18 @@ REGION_NAMES: tuple[str, ...] = ("WT", "TC", "ET")
 N_REGIONS: int = len(REGION_NAMES)
 
 # Modality channels stacked in this fixed order. Hard-coded; load-time assert ensures
-# all four exist for every case.
-MODALITIES: tuple[str, ...] = ("t1", "t1ce", "t2", "flair")
+# all four exist for every case. Codes are the BraTS 2023 short names:
+# t1n = native T1, t1c = post-contrast T1, t2w = T2-weighted, t2f = T2-FLAIR.
+MODALITIES: tuple[str, ...] = ("t1n", "t1c", "t2w", "t2f")
 N_MODALITIES: int = len(MODALITIES)
 
-# Raw BraTS label values present in the segmentation NIfTI. There is intentionally no 3.
-BRATS_RAW_LABELS: tuple[int, ...] = (0, 1, 2, 4)
+# Raw BraTS-2023 label values present in the segmentation NIfTI. The 2020-2021 challenges
+# used 4 instead of 3 for enhancing tumor.
+BRATS_RAW_LABELS: tuple[int, ...] = (0, 1, 2, 3)
 
 
 def labels_to_brats_regions(seg: torch.Tensor) -> torch.Tensor:
-    """Convert raw BraTS labels {0,1,2,4} into a 3-channel binary mask (WT, TC, ET).
+    """Convert raw BraTS-2023 labels {0,1,2,3} into a 3-channel binary mask (WT, TC, ET).
 
     Args:
         seg: integer-valued tensor with raw BraTS labels. Any shape with arbitrary
@@ -50,9 +67,9 @@ def labels_to_brats_regions(seg: torch.Tensor) -> torch.Tensor:
     """
     if seg.dtype.is_floating_point:
         seg = seg.round().to(torch.int64)
-    wt = (seg == 1) | (seg == 2) | (seg == 4)
-    tc = (seg == 1) | (seg == 4)
-    et = seg == 4
+    wt = (seg == 1) | (seg == 2) | (seg == 3)
+    tc = (seg == 1) | (seg == 3)
+    et = seg == 3
     return torch.stack([wt, tc, et], dim=0).float()
 
 
@@ -66,11 +83,12 @@ class BraTSCase:
 
 
 def discover_brats_cases(root: str | Path) -> list[BraTSCase]:
-    """Scan a BraTS 2021 root directory for valid cases.
+    """Scan a BraTS-GLI 2023 root directory for valid cases.
 
     Each subdirectory ``<root>/<case_id>/`` is expected to contain at minimum
-    ``<case_id>_{t1,t1ce,t2,flair}.nii.gz``. The segmentation file
-    ``<case_id>_seg.nii.gz`` is optional (test cases lack labels).
+    ``<case_id>-{t1n,t1c,t2w,t2f}.nii.gz`` (note the dash separator — BraTS 2023
+    switched from underscore). The segmentation file ``<case_id>-seg.nii.gz`` is
+    optional (test cases lack labels).
 
     Cases missing any required modality are skipped with a warning printed to stderr.
     """
@@ -88,7 +106,7 @@ def discover_brats_cases(root: str | Path) -> list[BraTSCase]:
         modality_paths: dict[str, Path] = {}
         ok = True
         for mod in MODALITIES:
-            candidate = entry / f"{case_id}_{mod}.nii.gz"
+            candidate = entry / f"{case_id}-{mod}.nii.gz"
             if not candidate.is_file():
                 print(f"[brats] skipping {case_id}: missing {candidate.name}", file=sys.stderr)
                 ok = False
@@ -96,7 +114,7 @@ def discover_brats_cases(root: str | Path) -> list[BraTSCase]:
             modality_paths[mod] = candidate
         if not ok:
             continue
-        seg = entry / f"{case_id}_seg.nii.gz"
+        seg = entry / f"{case_id}-seg.nii.gz"
         cases.append(
             BraTSCase(
                 case_id=case_id,

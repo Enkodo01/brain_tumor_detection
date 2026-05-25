@@ -1,0 +1,18 @@
+{
+  "arch": "effnet",
+  "n_mc_samples": 10,
+  "n_ensemble_members": 3,
+  "n_test": 1600,
+  "deep_ensemble": {
+    "test_acc": 0.956250011920929,
+    "mean_predictive_entropy": 0.3779537081718445,
+    "mean_expected_entropy": 0.371856153011322,
+    "mean_mutual_information": 0.006097567733377218
+  },
+  "mc_dropout_seed0": {
+    "test_acc": 0.953125,
+    "mean_predictive_entropy": 0.3751928210258484,
+    "mean_expected_entropy": 0.373626708984375,
+    "mean_mutual_information": 0.001566129270941019
+  }
+}

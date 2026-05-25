@@ -97,10 +97,11 @@ class KaggleClsDataModule(L.LightningDataModule):
 
 
 class BraTSDataModule(L.LightningDataModule):
-    """BraTS 2021 segmentation DataModule.
+    """BraTS-GLI 2023 segmentation DataModule.
 
-    MONAI imports happen in :meth:`setup` so this class can be unit-tested without the
-    ``[seg]`` extras present. Real runs require ``pip install -e .[seg]``.
+    MONAI imports happen in :meth:`setup` / :meth:`train_dataloader` so this class can
+    be unit-tested without the ``[seg]`` extras present. Real runs require
+    ``pip install -e .[seg]``.
     """
 
     def __init__(
@@ -157,6 +158,12 @@ class BraTSDataModule(L.LightningDataModule):
         self._val_ds = CacheDataset(data=val_records, transform=val_tx, cache_rate=self.cache_rate)
 
     def train_dataloader(self) -> DataLoader:
+        # RandCropByPosNegLabeld returns a list of length num_samples (even when 1), so
+        # the default PyTorch collate produces a list-of-dicts that the LightningModule
+        # can't index by key. MONAI's list_data_collate unwraps the inner list and then
+        # stacks like the standard collate.
+        from monai.data import list_data_collate
+
         return DataLoader(
             self._train_ds,
             batch_size=self.batch_size,
@@ -164,10 +171,13 @@ class BraTSDataModule(L.LightningDataModule):
             num_workers=self.num_workers,
             pin_memory=True,
             persistent_workers=self.persistent_workers,
+            collate_fn=list_data_collate,
         )
 
     def val_dataloader(self) -> DataLoader:
-        # Batch size 1: validation does sliding-window inference on full volumes.
+        # Batch size 1: validation does sliding-window inference on full volumes. The
+        # val transforms emit a single dict (no random crop), so the default collate is
+        # fine here.
         return DataLoader(
             self._val_ds,
             batch_size=1,

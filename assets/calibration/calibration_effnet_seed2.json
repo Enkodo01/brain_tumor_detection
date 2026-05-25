@@ -1,0 +1,14 @@
+{
+  "tag": "effnet_seed2",
+  "ckpt_path": "outputs_runpod/wandb/brain-tumor-detection/dh0u7cb6/checkpoints/epoch=29-step=4200.ckpt",
+  "temperature": 0.8388916254043579,
+  "n_val": 1120,
+  "n_test": 1600,
+  "test_ece_before": 0.06136306904256339,
+  "test_ece_after": 0.03338782001286747,
+  "test_acc_before": 0.9556249976158142,
+  "test_acc_after": 0.9556249976158142,
+  "reliability_plot": "assets/calibration/reliability_effnet_seed2.png",
+  "missing_keys": [],
+  "unexpected_keys": []
+}

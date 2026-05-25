@@ -1,0 +1,13 @@
+# @package _global_
+defaults:
+  - override /data: brats_gli
+  - override /model: swin_unetr
+  - override /trainer: gpu
+
+seed: 0
+test: false
+
+# BraTS sliding-window validation is slow; run it every 5 epochs.
+trainer:
+  check_val_every_n_epoch: 5
+  max_epochs: 100
