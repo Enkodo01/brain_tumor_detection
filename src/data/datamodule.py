@@ -162,6 +162,9 @@ class BraTSDataModule(L.LightningDataModule):
         # the default PyTorch collate produces a list-of-dicts that the LightningModule
         # can't index by key. MONAI's list_data_collate unwraps the inner list and then
         # stacks like the standard collate.
+        # multiprocessing_context='spawn' is required: Lightning initializes CUDA in the
+        # main process before .fit(); fork-based workers inherit a broken CUDA context
+        # and crash with "CUDA error: initialization error" on first batch.
         from monai.data import list_data_collate
 
         return DataLoader(
@@ -172,6 +175,7 @@ class BraTSDataModule(L.LightningDataModule):
             pin_memory=True,
             persistent_workers=self.persistent_workers,
             collate_fn=list_data_collate,
+            multiprocessing_context="spawn" if self.num_workers > 0 else None,
         )
 
     def val_dataloader(self) -> DataLoader:
@@ -185,4 +189,5 @@ class BraTSDataModule(L.LightningDataModule):
             num_workers=self.num_workers,
             pin_memory=True,
             persistent_workers=self.persistent_workers,
+            multiprocessing_context="spawn" if self.num_workers > 0 else None,
         )
