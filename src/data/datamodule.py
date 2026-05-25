@@ -152,10 +152,22 @@ class BraTSDataModule(L.LightningDataModule):
         )
         val_tx = self.val_transform_factory() if self.val_transform_factory is not None else None
 
+        # num_workers on CacheDataset parallelizes the one-shot startup caching (load
+        # + deterministic transforms). Unrelated to DataLoader's num_workers, which
+        # parallelizes per-batch random transforms during training.
+        cache_num_workers = max(1, self.num_workers)
         self._train_ds = CacheDataset(
-            data=train_records, transform=train_tx, cache_rate=self.cache_rate
+            data=train_records,
+            transform=train_tx,
+            cache_rate=self.cache_rate,
+            num_workers=cache_num_workers,
         )
-        self._val_ds = CacheDataset(data=val_records, transform=val_tx, cache_rate=self.cache_rate)
+        self._val_ds = CacheDataset(
+            data=val_records,
+            transform=val_tx,
+            cache_rate=self.cache_rate,
+            num_workers=cache_num_workers,
+        )
 
     def train_dataloader(self) -> DataLoader:
         # RandCropByPosNegLabeld returns a list of length num_samples (even when 1), so
