@@ -19,6 +19,13 @@ Run examples
 from __future__ import annotations
 
 import os
+
+# Single-threaded BLAS so the many DataLoader workers running numpy/MONAI transforms
+# don't each spawn one BLAS thread per core (N_workers * ncores threads thrashing the
+# CPU, which starves the GPU). Inherited by spawn workers. Must precede numpy/torch.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
 import resource
 import subprocess
 from typing import Any
