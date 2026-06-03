@@ -18,7 +18,11 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import os
+import sys
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
 
 # Single-threaded BLAS per worker. Each worker runs NumPy/MONAI ops whose BLAS spawns
 # one thread per core by default; with N workers that is N*ncores threads thrashing the
@@ -26,12 +30,7 @@ import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 
-import argparse
-import sys
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from pathlib import Path
-
-import numpy as np
+import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

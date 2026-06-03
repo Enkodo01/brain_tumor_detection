@@ -19,6 +19,9 @@ Run examples
 from __future__ import annotations
 
 import os
+import resource
+import subprocess
+from typing import Any
 
 # Single-threaded BLAS so the many DataLoader workers running numpy/MONAI transforms
 # don't each spawn one BLAS thread per core (N_workers * ncores threads thrashing the
@@ -26,14 +29,10 @@ import os
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 
-import resource
-import subprocess
-from typing import Any
-
-import hydra
-import lightning as L
-import torch
-from omegaconf import DictConfig, OmegaConf
+import hydra  # noqa: E402
+import lightning as L  # noqa: E402
+import torch  # noqa: E402
+from omegaconf import DictConfig, OmegaConf  # noqa: E402
 
 # Keep PyTorch's default 'file_descriptor' sharing strategy: tensors pass between
 # DataLoader workers via UNIX socket FDs (no /dev/shm pressure). RunPod containers
