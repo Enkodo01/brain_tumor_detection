@@ -25,7 +25,15 @@ from typing import Any
 import hydra
 import lightning as L
 import torch
+import torch.multiprocessing as mp
 from omegaconf import DictConfig, OmegaConf
+
+# PyTorch's default tensor-sharing strategy ('file_descriptor') passes tensors between
+# DataLoader workers and the pin_memory thread via UNIX domain socket FDs. With many
+# workers + cached tensors, this hits the container's open-FD limit (often 1024) and
+# crashes with "received 0 items of ancdata" / "Pin memory thread exited unexpectedly".
+# 'file_system' uses shared memory files instead and avoids the limit.
+mp.set_sharing_strategy("file_system")
 
 
 def _git_sha() -> str:
