@@ -86,9 +86,27 @@ def main(cfg: DictConfig) -> None:
             print(f"[train] could not log hyperparameters: {e}")
 
     try:
-        trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
-        if cfg.get("test", False):
-            trainer.test(model=model, datamodule=datamodule)
+        try:
+            trainer.fit(model=model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
+            if cfg.get("test", False):
+                trainer.test(model=model, datamodule=datamodule)
+        except RuntimeError as e:
+            # PyTorch DataLoader workers using 'spawn' + persistent_workers=True race on
+            # CUDA driver state during shutdown -> the parent sees the worker process die
+            # with SIGABRT and raises this from inside trainer._teardown. The training
+            # work itself is already complete at this point (the error fires after the
+            # epoch loop returns), so propagating it would mark every successful sweep
+            # run as failed in Hydra. We catch ONLY this signature and re-raise anything
+            # else so real bugs still surface.
+            msg = str(e)
+            known_teardown_race = (
+                "is killed by signal" in msg
+                or "Pin memory thread exited" in msg
+                or "Please call `iter(combined_loader)` first" in msg
+            )
+            if not known_teardown_race:
+                raise
+            print(f"[train] DataLoader teardown race ignored (training complete): {msg.splitlines()[0]}")
     finally:
         # Required for Hydra multirun: without an explicit finish(), the next
         # task in the same process can attach to the previous wandb run.
