@@ -49,4 +49,4 @@ lightning_logs/
 
 HANDOFF.md
 outputs_runpod/
-data/
+/data/

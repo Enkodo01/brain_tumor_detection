@@ -111,6 +111,7 @@ class BraTSDataModule(L.LightningDataModule):
         val_transform_factory: Callable[[], Any] | None = None,
         batch_size: int = 1,
         num_workers: int = 4,
+        cache_num_workers: int = 8,
         val_fraction: float = 0.1,
         cache_rate: float = 0.0,
         seed: int = 0,
@@ -122,6 +123,10 @@ class BraTSDataModule(L.LightningDataModule):
         self.val_transform_factory = val_transform_factory
         self.batch_size = batch_size
         self.num_workers = num_workers
+        # Decoupled from num_workers: this only parallelizes the one-shot CacheDataset
+        # build (a transient pool that joins cleanly and never touches CUDA), so it is
+        # safe to keep high even when num_workers=0 for the DataLoader.
+        self.cache_num_workers = cache_num_workers
         self.val_fraction = val_fraction
         self.cache_rate = cache_rate
         self.seed = seed
@@ -153,9 +158,9 @@ class BraTSDataModule(L.LightningDataModule):
         val_tx = self.val_transform_factory() if self.val_transform_factory is not None else None
 
         # num_workers on CacheDataset parallelizes the one-shot startup caching (load
-        # + deterministic transforms). Unrelated to DataLoader's num_workers, which
-        # parallelizes per-batch random transforms during training.
-        cache_num_workers = max(1, self.num_workers)
+        # + deterministic transforms). Independent of the DataLoader's num_workers, so
+        # the build stays fast even when the DataLoader runs single-process.
+        cache_num_workers = max(1, self.cache_num_workers)
         self._train_ds = CacheDataset(
             data=train_records,
             transform=train_tx,
