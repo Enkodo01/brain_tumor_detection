@@ -52,11 +52,14 @@ def _process_one(record: dict, out_dir: str) -> str:
     assert image.ndim == 4 and image.shape[0] == 4, f"{case_id} image {image.shape}"
     assert label.ndim == 4 and label.shape[0] == 1, f"{case_id} label {label.shape}"
     assert image.shape[1:] == label.shape[1:], f"{case_id} mismatch {image.shape} {label.shape}"
-    # Atomic-ish write: save to tmp then rename, so an interrupted run leaves no half files.
-    np.save(img_path.with_suffix(".npy.tmp"), image)
-    np.save(lbl_path.with_suffix(".npy.tmp"), label)
-    img_path.with_suffix(".npy.tmp").rename(img_path)
-    lbl_path.with_suffix(".npy.tmp").rename(lbl_path)
+    # Atomic-ish write: save to tmp then rename, so an interrupted run leaves no half
+    # files. tmp names must end in .npy or np.save appends a second .npy extension.
+    img_tmp = Path(out_dir) / f"{case_id}_image.tmp.npy"
+    lbl_tmp = Path(out_dir) / f"{case_id}_label.tmp.npy"
+    np.save(img_tmp, image)
+    np.save(lbl_tmp, label)
+    img_tmp.rename(img_path)
+    lbl_tmp.rename(lbl_path)
     return f"ok {case_id} {tuple(image.shape)}"
 
 
