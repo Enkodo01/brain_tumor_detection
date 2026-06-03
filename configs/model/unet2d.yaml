@@ -19,4 +19,5 @@ optimizer:
 scheduler:
   _target_: torch.optim.lr_scheduler.CosineAnnealingLR
   _partial_: true
-  T_max: 100
+  # Follow the trainer's epoch count so the cosine cycle always completes exactly once.
+  T_max: ${trainer.max_epochs}
