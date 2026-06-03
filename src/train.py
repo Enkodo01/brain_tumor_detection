@@ -19,21 +19,22 @@ Run examples
 from __future__ import annotations
 
 import os
+import resource
 import subprocess
 from typing import Any
 
 import hydra
 import lightning as L
 import torch
-import torch.multiprocessing as mp
 from omegaconf import DictConfig, OmegaConf
 
-# PyTorch's default tensor-sharing strategy ('file_descriptor') passes tensors between
-# DataLoader workers and the pin_memory thread via UNIX domain socket FDs. With many
-# workers + cached tensors, this hits the container's open-FD limit (often 1024) and
-# crashes with "received 0 items of ancdata" / "Pin memory thread exited unexpectedly".
-# 'file_system' uses shared memory files instead and avoids the limit.
-mp.set_sharing_strategy("file_system")
+# Keep PyTorch's default 'file_descriptor' sharing strategy: tensors pass between
+# DataLoader workers via UNIX socket FDs (no /dev/shm pressure). RunPod containers
+# ship with /dev/shm capped at ~64MB, so 'file_system' strategy overflows on cached
+# datasets ("Bus error / leaked semaphores"). Instead we raise the FD soft limit to
+# the hard limit so we don't hit the "received 0 items of ancdata" path either.
+_soft, _hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+resource.setrlimit(resource.RLIMIT_NOFILE, (_hard, _hard))
 
 
 def _git_sha() -> str:
