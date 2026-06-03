@@ -15,7 +15,12 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, Subset
 
-from src.data.brats import BraTSCase, build_monai_dicts, discover_brats_cases
+from src.data.brats import (
+    BraTSCase,
+    build_monai_dicts,
+    discover_brats_cases,
+    discover_precomputed_records,
+)
 from src.data.kaggle_cls import KaggleClsDataset
 
 
@@ -114,11 +119,15 @@ class BraTSDataModule(L.LightningDataModule):
         cache_num_workers: int = 8,
         val_fraction: float = 0.1,
         cache_rate: float = 0.0,
+        precomputed: bool = False,
         seed: int = 0,
         persistent_workers: bool = True,
     ) -> None:
         super().__init__()
         self.root = Path(root)
+        # When True, ``root`` holds precomputed .npy pairs (see scripts/preprocess_brats.py)
+        # and the transform factories must be the precomputed_* ones (load-npy only).
+        self.precomputed = precomputed
         self.train_transform_factory = train_transform_factory
         self.val_transform_factory = val_transform_factory
         self.batch_size = batch_size
@@ -139,18 +148,24 @@ class BraTSDataModule(L.LightningDataModule):
     def setup(self, stage: str | None = None) -> None:
         from monai.data import CacheDataset
 
-        self.cases = discover_brats_cases(self.root)
-        labelled = [c for c in self.cases if c.seg_path is not None]
-        if not labelled:
-            raise RuntimeError(f"No labelled BraTS cases found under {self.root}")
+        if self.precomputed:
+            records = discover_precomputed_records(self.root)
+            if not records:
+                raise RuntimeError(f"No precomputed .npy cases found under {self.root}")
+        else:
+            self.cases = discover_brats_cases(self.root)
+            labelled = [c for c in self.cases if c.seg_path is not None]
+            if not labelled:
+                raise RuntimeError(f"No labelled BraTS cases found under {self.root}")
+            records = build_monai_dicts(labelled)
 
         rng = np.random.default_rng(self.seed)
-        idx = np.arange(len(labelled))
+        idx = np.arange(len(records))
         rng.shuffle(idx)
         n_val = max(1, int(len(idx) * self.val_fraction))
         val_idx, train_idx = idx[:n_val], idx[n_val:]
-        train_records = build_monai_dicts([labelled[i] for i in train_idx])
-        val_records = build_monai_dicts([labelled[i] for i in val_idx])
+        train_records = [records[i] for i in train_idx]
+        val_records = [records[i] for i in val_idx]
 
         train_tx = (
             self.train_transform_factory() if self.train_transform_factory is not None else None

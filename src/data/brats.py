@@ -125,6 +125,26 @@ def discover_brats_cases(root: str | Path) -> list[BraTSCase]:
     return cases
 
 
+def discover_precomputed_records(root: str | Path) -> list[dict[str, object]]:
+    """Discover precomputed .npy case pairs written by ``scripts/preprocess_brats.py``.
+
+    Expects ``<root>/<case_id>_image.npy`` and ``<root>/<case_id>_label.npy``. Returns
+    MONAI records carrying the .npy paths as strings (loaded lazily by the transform).
+    Sorted by case_id so the seeded train/val split matches the NIfTI path exactly.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        raise FileNotFoundError(f"Precomputed BraTS root not found: {root}")
+    records: list[dict[str, object]] = []
+    suffix = "_image.npy"
+    for img in sorted(root.glob(f"*{suffix}")):
+        case_id = img.name[: -len(suffix)]
+        lbl = root / f"{case_id}_label.npy"
+        if lbl.is_file():
+            records.append({"case_id": case_id, "image": str(img), "label": str(lbl)})
+    return records
+
+
 def case_to_monai_record(case: BraTSCase) -> dict[str, object]:
     """Convert a :class:`BraTSCase` to a dict consumable by MONAI dictionary transforms.
 
