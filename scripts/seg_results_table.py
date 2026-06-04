@@ -37,27 +37,42 @@ def _find_metrics(args: list[str]) -> list[Path]:
     return files
 
 
-def _model_and_seed(metrics_csv: Path) -> tuple[str, int | None]:
+def _run_info(metrics_csv: Path) -> dict:
+    """Model name, seed, and the trainer settings needed to filter out smokes."""
     hp = metrics_csv.parent / "hparams.yaml"
-    if not hp.is_file():
-        return ("unknown", None)
-    cfg = yaml.safe_load(hp.read_text()) or {}
-    seed = cfg.get("seed")
+    cfg = yaml.safe_load(hp.read_text()) if hp.is_file() else {}
+    cfg = cfg or {}
     target = ""
     model = cfg.get("model")
-    if isinstance(model, dict):
-        inner = model.get("model")
-        if isinstance(inner, dict):
-            target = str(inner.get("_target_", ""))
+    if isinstance(model, dict) and isinstance(model.get("model"), dict):
+        target = str(model["model"].get("_target_", ""))
+    name = None
     if "swin_unetr" in target:
         name = "Swin-UNETR"
     elif "unet3d" in target:
         name = "3D U-Net"
     elif "unet2d" in target:
         name = "2D U-Net"
-    else:
-        name = target or "unknown"
-    return (name, seed)
+    trainer = cfg.get("trainer") or {}
+    return {
+        "name": name,  # None => not a segmentation run (e.g. a classification model)
+        "seed": cfg.get("seed"),
+        "max_epochs": trainer.get("max_epochs") or 0,
+        "limited": trainer.get("limit_train_batches") is not None,
+    }
+
+
+def _max_epoch(metrics_csv: Path) -> int:
+    mx = -1
+    with metrics_csv.open() as f:
+        for row in csv.DictReader(f):
+            e = row.get("epoch")
+            if e not in ("", None):
+                try:
+                    mx = max(mx, int(float(e)))
+                except ValueError:
+                    pass
+    return mx
 
 
 def _final_val_metrics(metrics_csv: Path) -> dict[str, float]:
@@ -92,13 +107,28 @@ def main() -> None:
         sys.exit(1)
 
     runs: list[tuple[str, int | None, dict[str, float]]] = []
-    print("## Runs found\n")
+    skipped = 0
+    print("## Completed segmentation runs\n")
     for fp in files:
-        model, seed = _model_and_seed(fp)
+        info = _run_info(fp)
+        last_epoch = _max_epoch(fp)
+        # Keep only real, completed seg runs: a segmentation model, a full-length schedule
+        # (>=10 epochs, no limit_train_batches smoke flag), and training that actually
+        # reached the end (within 2 epochs of max_epochs).
+        completed = (
+            info["name"] is not None
+            and not info["limited"]
+            and info["max_epochs"] >= 10
+            and last_epoch >= info["max_epochs"] - 2
+        )
+        if not completed:
+            skipped += 1
+            continue
         m = _final_val_metrics(fp)
         wt = m.get("val/dice_WT", float("nan"))
-        runs.append((model, seed, m))
-        print(f"- {model} seed={seed}  WT={wt:.3f}  ({fp})")
+        runs.append((info["name"], info["seed"], m))
+        print(f"- {info['name']} seed={info['seed']}  epoch={last_epoch}  WT={wt:.3f}  ({fp})")
+    print(f"\n(skipped {skipped} incomplete/smoke/non-seg runs)")
 
     models = sorted({r[0] for r in runs})
     metric_keys = [f"val/dice_{r}" for r in REGIONS] + ["val/dice_mean"]
