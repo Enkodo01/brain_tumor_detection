@@ -31,6 +31,7 @@ class SegmentationModule(L.LightningModule):
         roi_size: tuple[int, ...] = (96, 96, 96),
         sw_batch_size: int = 4,
         sw_overlap: float = 0.5,
+        loss: str = "dicece",
     ) -> None:
         super().__init__()
         self.save_hyperparameters(ignore=["model", "optimizer", "scheduler"])
@@ -43,10 +44,23 @@ class SegmentationModule(L.LightningModule):
 
         # Lazy imports keep this importable in environments without the [seg] extras
         # at module-load time (e.g. CI subsets that test only classification code).
-        from monai.losses import DiceLoss
+        from monai.losses import DiceCELoss, DiceLoss
         from monai.metrics import DiceMetric, HausdorffDistanceMetric
 
-        self.loss = DiceLoss(sigmoid=True, include_background=True, smooth_nr=0.0, smooth_dr=1e-5)
+        # DiceCE (Dice + per-channel BCE) is the default: pure Dice with smooth_nr=0 was
+        # unstable on the small 3D U-Net (2/3 seeds collapsed to ~0.62 WT and plateaued),
+        # while the CE term keeps gradients informative when a region's Dice degenerates.
+        # ``loss="dice"`` reproduces the original pure-Dice recipe for the ablation row.
+        if loss == "dice":
+            self.loss = DiceLoss(
+                sigmoid=True, include_background=True, smooth_nr=1e-5, smooth_dr=1e-5
+            )
+        elif loss == "dicece":
+            self.loss = DiceCELoss(
+                sigmoid=True, include_background=True, smooth_nr=1e-5, smooth_dr=1e-5
+            )
+        else:
+            raise ValueError(f"Unknown loss '{loss}', expected 'dicece' or 'dice'")
         # State-bearing metrics: accumulate per-region values across val batches, then
         # aggregate at on_validation_epoch_end. ``reduction="mean_batch"`` returns one
         # value per region channel.
