@@ -13,6 +13,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import math
 import statistics
@@ -68,10 +69,8 @@ def _max_epoch(metrics_csv: Path) -> int:
         for row in csv.DictReader(f):
             e = row.get("epoch")
             if e not in ("", None):
-                try:
+                with contextlib.suppress(ValueError):
                     mx = max(mx, int(float(e)))
-                except ValueError:
-                    pass
     return mx
 
 
