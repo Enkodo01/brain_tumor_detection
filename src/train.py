@@ -32,7 +32,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXP
 import hydra  # noqa: E402
 import lightning as L  # noqa: E402
 import torch  # noqa: E402
-from omegaconf import DictConfig, OmegaConf  # noqa: E402
+from omegaconf import DictConfig, ListConfig, OmegaConf  # noqa: E402
 
 # Keep PyTorch's default 'file_descriptor' sharing strategy: tensors pass between
 # DataLoader workers via UNIX socket FDs (no /dev/shm pressure). RunPod containers
@@ -54,20 +54,23 @@ def _git_sha() -> str:
         return "unknown"
 
 
-def _build_logger(cfg: DictConfig) -> Any:
-    """Logger lives in the entrypoint, not the LightningModule.
+def _build_loggers(cfg: DictConfig) -> list[Any]:
+    """Build the logger(s) in the entrypoint, not the LightningModule.
 
-    Building it inside the module breaks Hydra multirun sweeps because the W&B run state
-    leaks across runs in the same process. The fix is to construct it here and pass it
-    to the Trainer explicitly.
+    Building inside the module breaks Hydra multirun sweeps because the W&B run state
+    leaks across runs in the same process. Returns a list so single-logger and
+    dual-logger (e.g. csv_wandb) configs are handled uniformly.
     """
     if cfg.get("logger") is None:
-        return False
-    return hydra.utils.instantiate(cfg.logger)
+        return []
+    obj = hydra.utils.instantiate(cfg.logger)
+    if isinstance(obj, (list, tuple, ListConfig)):
+        return list(obj)
+    return [obj]
 
 
-def _build_trainer(cfg: DictConfig, logger: Any) -> L.Trainer:
-    return hydra.utils.instantiate(cfg.trainer, logger=logger)
+def _build_trainer(cfg: DictConfig, loggers: list[Any]) -> L.Trainer:
+    return hydra.utils.instantiate(cfg.trainer, logger=loggers or False)
 
 
 @hydra.main(version_base="1.3", config_path="../configs", config_name="train")
@@ -77,17 +80,18 @@ def main(cfg: DictConfig) -> None:
 
     datamodule = hydra.utils.instantiate(cfg.data)
     model = hydra.utils.instantiate(cfg.model)
-    logger = _build_logger(cfg)
-    trainer = _build_trainer(cfg, logger)
+    loggers = _build_loggers(cfg)
+    trainer = _build_trainer(cfg, loggers)
 
-    # Log resolved config + git SHA for reproducibility.
-    if logger and hasattr(logger, "log_hyperparams"):
+    # Log resolved config + git SHA for reproducibility (to every logger).
+    if loggers:
         try:
             payload = OmegaConf.to_container(cfg, resolve=True)
             assert isinstance(payload, dict)
             payload["git_sha"] = _git_sha()
             payload["cwd"] = os.getcwd()
-            logger.log_hyperparams(payload)
+            for lg in loggers:
+                lg.log_hyperparams(payload)
         except Exception as e:
             print(f"[train] could not log hyperparameters: {e}")
 
@@ -116,11 +120,12 @@ def main(cfg: DictConfig) -> None:
     finally:
         # Required for Hydra multirun: without an explicit finish(), the next
         # task in the same process can attach to the previous wandb run.
-        if logger and hasattr(logger, "experiment") and hasattr(logger.experiment, "finish"):
-            try:
-                logger.experiment.finish()
-            except Exception as e:
-                print(f"[train] logger finish failed: {e}")
+        for lg in loggers:
+            if hasattr(lg, "experiment") and hasattr(lg.experiment, "finish"):
+                try:
+                    lg.experiment.finish()
+                except Exception as e:
+                    print(f"[train] logger finish failed: {e}")
 
 
 if __name__ == "__main__":

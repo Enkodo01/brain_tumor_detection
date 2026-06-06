@@ -1,0 +1,11 @@
+# @package logger
+# Log to both at once: CSV for the local results-table parser (scripts/seg_results_table.py
+# reads metrics.csv), W&B for the live dashboard. Instantiated as a list of Loggers.
+- _target_: lightning.pytorch.loggers.CSVLogger
+  save_dir: outputs/csv
+  name: ${now:%Y-%m-%d_%H-%M-%S}-seed${seed}
+- _target_: lightning.pytorch.loggers.WandbLogger
+  project: brain-tumor-detection
+  name: ${now:%Y%m%d-%H%M%S}-seed${seed}
+  save_dir: outputs/wandb
+  log_model: false
