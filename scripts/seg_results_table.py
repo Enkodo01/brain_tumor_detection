@@ -105,15 +105,13 @@ def main() -> None:
         print("No metrics.csv found.", file=sys.stderr)
         sys.exit(1)
 
-    runs: list[tuple[str, int | None, dict[str, float]]] = []
+    # Keep the latest completed run per (model, seed): re-running a fixed recipe should
+    # supersede the earlier one. The CSVLogger dir name is a sortable timestamp.
+    latest: dict[tuple[str, int | None], tuple[str, dict[str, float], int]] = {}
     skipped = 0
-    print("## Completed segmentation runs\n")
     for fp in files:
         info = _run_info(fp)
         last_epoch = _max_epoch(fp)
-        # Keep only real, completed seg runs: a segmentation model, a full-length schedule
-        # (>=10 epochs, no limit_train_batches smoke flag), and training that actually
-        # reached the end (within 2 epochs of max_epochs).
         completed = (
             info["name"] is not None
             and not info["limited"]
@@ -123,10 +121,17 @@ def main() -> None:
         if not completed:
             skipped += 1
             continue
-        m = _final_val_metrics(fp)
+        key = (info["name"], info["seed"])
+        ts = fp.parent.parent.name  # outputs/csv/<timestamp>/version_0/metrics.csv
+        if key not in latest or ts > latest[key][0]:
+            latest[key] = (ts, _final_val_metrics(fp), last_epoch)
+
+    print("## Completed segmentation runs (latest per model/seed)\n")
+    runs: list[tuple[str, int | None, dict[str, float]]] = []
+    for (name, seed), (ts, m, last_epoch) in sorted(latest.items()):
+        runs.append((name, seed, m))
         wt = m.get("val/dice_WT", float("nan"))
-        runs.append((info["name"], info["seed"], m))
-        print(f"- {info['name']} seed={info['seed']}  epoch={last_epoch}  WT={wt:.3f}  ({fp})")
+        print(f"- {name} seed={seed}  epoch={last_epoch}  WT={wt:.3f}  ({ts})")
     print(f"\n(skipped {skipped} incomplete/smoke/non-seg runs)")
 
     models = sorted({r[0] for r in runs})

@@ -14,7 +14,9 @@ model:
 optimizer:
   _target_: torch.optim.AdamW
   _partial_: true
-  lr: 1.0e-4
+  # 3e-4 (vs 1e-4 for Swin): the small U-Net collapsed on 2/3 seeds at 1e-4 / 30 epochs;
+  # at 3e-4 / 50 epochs it trains stably to ~0.92 WT. Swin is robust at the lower LR.
+  lr: 3.0e-4
   weight_decay: 1.0e-5
 scheduler:
   _target_: torch.optim.lr_scheduler.CosineAnnealingLR
