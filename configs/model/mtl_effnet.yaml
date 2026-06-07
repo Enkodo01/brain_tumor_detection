@@ -1,0 +1,24 @@
+# @package model
+# Shared EfficientNet-B0 encoder + classification head + U-Net segmentation decoder.
+# alpha weights the auxiliary segmentation loss; alpha=0 is the classification-only baseline.
+_target_: src.lit.mtl_module.MTLModule
+num_classes: 4
+alpha: 0.5
+label_smoothing: 0.1
+model:
+  _target_: src.models.mtl.MTLNet
+  num_classes: 4
+  seg_classes: 3
+  seg_in_chans: 4
+  backbone: efficientnet_b0
+  pretrained: true
+  dropout: 0.2
+optimizer:
+  _target_: torch.optim.AdamW
+  _partial_: true
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+scheduler:
+  _target_: torch.optim.lr_scheduler.CosineAnnealingLR
+  _partial_: true
+  T_max: ${trainer.max_epochs}

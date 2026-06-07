@@ -1,0 +1,29 @@
+# @package data
+# MTL data: Kaggle 4-class classification (primary, 224px, 3ch) + BraTS 2D tumor
+# segmentation (auxiliary, 128px slices, 4ch) over the precomputed .npy volumes.
+_target_: src.data.mtl_datamodule.MTLDataModule
+cls:
+  _target_: src.data.datamodule.KaggleClsDataModule
+  root: ${oc.env:KAGGLE_BRAIN_ROOT,dataset}
+  batch_size: 32
+  num_workers: 4
+  val_fraction: 0.2
+  seed: ${seed}
+  persistent_workers: true
+  train_transform:
+    _target_: src.data.cls_transforms.train_transforms
+    img_size: 224
+  eval_transform:
+    _target_: src.data.cls_transforms.eval_transforms
+    img_size: 224
+seg:
+  _target_: src.data.datamodule.BraTS2DDataModule
+  root: ${oc.env:BRATS_NPY_ROOT,data/brats2023_gli_npy}
+  batch_size: 32
+  num_workers: 8
+  val_fraction: 0.1
+  patch_size: 128
+  pos_frac: 0.9
+  slices_per_case: 8
+  seed: ${seed}
+  persistent_workers: true
