@@ -23,8 +23,6 @@ data/brats2021/
 *.nii.gz
 
 # Trained models
-*.keras
-*.h5
 *.ckpt
 *.pt
 *.pth

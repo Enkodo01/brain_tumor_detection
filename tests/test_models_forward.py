@@ -28,5 +28,5 @@ def test_baseline_cnn_supports_other_img_sizes() -> None:
 def test_baseline_cnn_param_count_is_finite_and_reasonable() -> None:
     model = BaselineCNN()
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
-    # The legacy Keras model was ~3.3M params; PyTorch port is on the same order.
+    # A 3-layer CNN with an FC-128 head at this resolution is a few million params.
     assert 1_000_000 < n_params < 10_000_000

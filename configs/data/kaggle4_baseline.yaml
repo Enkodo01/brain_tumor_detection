@@ -1,6 +1,6 @@
 # @package data
-# Data config for the legacy 3-layer CNN baseline: 128×128, scaled to [0, 1] to
-# match the original Keras model's input distribution.
+# Data config for the from-scratch 3-layer CNN baseline: 128×128, scaled to [0, 1],
+# with a light augmentation pipeline suited to the small no-pretraining model.
 _target_: src.data.datamodule.KaggleClsDataModule
 root: ${oc.env:KAGGLE_BRAIN_ROOT,dataset}
 batch_size: 32

@@ -1,9 +1,8 @@
-"""PyTorch port of the original Keras 3-layer CNN used in ``legacy/model.py``.
+"""A small 3-layer CNN trained from scratch — the no-pretraining baseline row.
 
-Kept architecturally faithful (16 → 32 → 64 filters, ReLU, max-pool, FC-128 head)
-so that the row in the headline results table is a fair apples-to-apples baseline.
-Augmentation is NOT included here — that was an internal Keras layer in the original;
-in this project augmentation lives in the data pipeline (albumentations).
+Simple by design (16 → 32 → 64 filters, ReLU, max-pool, FC-128 head) to contrast with
+the ImageNet-pretrained backbones in the headline table. Augmentation is not part of the
+model; it lives in the data pipeline (albumentations).
 """
 
 from __future__ import annotations

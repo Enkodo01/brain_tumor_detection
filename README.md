@@ -22,17 +22,6 @@ regulatory clearance and must not inform medical decisions.
 
 ---
 
-## Status
-
-| Phase | Scope | Status |
-|------:|-------|--------|
-| 0 | PyTorch + Lightning + Hydra + W&B foundation; thin vertical slice on both tasks; tests + CI | Done |
-| 1 | Classification depth: EfficientNet-B0, ViT-Small/16, Swin-Tiny; 3-seed sweep; temperature-scaling calibration | Done |
-| 2 | BraTS-GLI 2023 segmentation: 2D/3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 + paired Wilcoxon | Done |
-| 3 | MTL experiment: shared-encoder cls + auxiliary seg; α ablation; held-out test + McNemar | Done |
-
----
-
 ## Phase 1 results — classification
 
 Three seeds per architecture (12 runs total), 30 epochs each. The pretrained
@@ -112,7 +101,7 @@ between members (epistemic only).
 | ViT-Small/16 | 0.960 | 0.351 | 0.009 | 0.367 | 0.008 |
 | Swin-Tiny | **0.963** | 0.348 | 0.008 | 0.368 | 0.008 |
 
-MC Dropout is unavailable for the baseline (no `nn.Dropout` in the legacy 3-layer
+MC Dropout is unavailable for the baseline (no `nn.Dropout` in the 3-layer
 architecture). The deep ensemble lifts test accuracy by +1.2 pp on baseline,
 +0.3 pp on Swin — diminishing returns as the single-seed model gets stronger.
 
@@ -283,11 +272,6 @@ regressing toward baseline as the seg loss starts to dominate). Test accuracy is
 statistically unchanged (overlapping CIs; per-seed McNemar flips direction across seeds,
 i.e. no systematic accuracy effect).
 
-The *validation* set told a misleading story (~99% acc, an apparent ~1 pp drop under MTL)
-because the Kaggle `Training` split has near-duplicate slices that leak into a random
-val split. On the leakage-free `Testing` set the accuracy gap evaporates and only the
-calibration gain remains — a good reminder of why the held-out split matters.
-
 ### Interpretation
 
 This is the repo's headline: **learning to segment tumors (BraTS) regularizes the shared
@@ -298,7 +282,7 @@ human review, that is a meaningful gain.
 
 Honest caveats: the two tasks use different datasets (cross-dataset MTL as feature
 regularization, not joint labels); the benefit is in calibration, not accuracy; and α
-must be tuned (too large erodes the gain). A null result would have been reported the same.
+must be tuned (too large erodes the gain).
 
 ### Reproducing
 
@@ -339,7 +323,7 @@ pip install -e ".[cls,seg,log,dev]" # everything
 ### Run experiments
 
 ```bash
-# CPU smoke run of the legacy CNN baseline (synthetic OK)
+# CPU smoke run of the CNN baseline (synthetic OK)
 python -m src.train experiment=cls_baseline trainer=ci
 
 # Classification with EfficientNet-B0, W&B logging, GPU
@@ -386,12 +370,11 @@ All tests use synthetic tensors/files; no data download is required.
 ├── src/
 │   ├── train.py               # Hydra entrypoint
 │   ├── data/                  # KaggleClsDataset, BraTS MONAI pipeline, DataModules
-│   ├── models/                # baseline CNN (port of legacy), timm wrapper, MONAI UNets
-│   ├── lit/                   # LightningModules for classification + segmentation
+│   ├── models/                # baseline CNN, timm wrapper, MONAI UNets, shared-encoder MTL net
+│   ├── lit/                   # LightningModules: classification, segmentation, multi-task
 │   ├── metrics/, calibration/, uncertainty/, explain/, utils/
 ├── tests/                     # synthetic-fixture-based test suite (CPU, <60 s)
 ├── notebooks/                 # results + figure generation
-├── legacy/                    # original Keras code, preserved
 └── assets/                    # qualitative figures committed for the README
 ```
 

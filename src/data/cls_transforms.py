@@ -62,12 +62,11 @@ def eval_transforms(img_size: int = 224) -> Any:
 
 
 def baseline_train_transforms(img_size: int = 128) -> Any:
-    """Training transforms for the legacy 3-layer CNN baseline.
+    """Training transforms for the from-scratch 3-layer CNN baseline.
 
-    Matches the original Keras model's input distribution (128×128, scaled to [0, 1])
-    and replays its augmentation menu (RandomFlip / RandomRotation / RandomZoom) in
-    albumentations form so the PyTorch baseline row is a fair apples-to-apples
-    reproduction of the 90%-accuracy number reported by the Keras code in ``legacy/``.
+    A deliberately light pipeline (128×128, scaled to [0, 1], with flips / small rotations
+    / zoom) suited to the small no-pretraining baseline, kept separate from the heavier
+    224×224 ImageNet-normalized augmentation used for the pretrained backbones.
     """
     import albumentations as A
     from albumentations.pytorch import ToTensorV2
@@ -77,7 +76,7 @@ def baseline_train_transforms(img_size: int = 128) -> Any:
             A.Resize(img_size, img_size),
             A.HorizontalFlip(p=0.5),
             A.Rotate(limit=10, p=0.5, border_mode=0),
-            A.Affine(scale=(0.9, 1.1), p=0.5),  # mirrors Keras' RandomZoom(0.1)
+            A.Affine(scale=(0.9, 1.1), p=0.5),  # small random zoom
             # mean=0, std=1, max_pixel_value=255 → pixels land in [0, 1].
             A.Normalize(mean=(0.0, 0.0, 0.0), std=(1.0, 1.0, 1.0), max_pixel_value=255.0),
             ToTensorV2(),

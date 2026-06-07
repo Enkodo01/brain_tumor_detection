@@ -79,6 +79,6 @@ def test_discover_brats_cases_missing_root() -> None:
         discover_brats_cases("/nonexistent/path/that/does/not/exist")
 
 
-def test_class_names_matches_legacy_order() -> None:
-    # Hard-coded sanity check: the order must match the legacy script's prediction code.
+def test_class_names_order() -> None:
+    # Hard-coded sanity check: class index order must stay stable across the project.
     assert CLASS_NAMES == ("glioma", "meningioma", "notumor", "pituitary")

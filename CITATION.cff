@@ -7,7 +7,7 @@ abstract: >-
   whether an auxiliary segmentation head improves classification calibration through
   shared encoder features.
 authors:
-  - family-names: Daville
+  - family-names: Davillé
     given-names: Victor
 license: MIT
 repository-code: "https://github.com/Enkodo01/brain_tumor_detection"

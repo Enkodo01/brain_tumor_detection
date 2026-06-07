@@ -1,6 +1,6 @@
 """Kaggle 4-class Brain Tumor MRI classification dataset.
 
-Expected on-disk layout (unchanged from the original Keras project):
+Expected on-disk layout:
 
     <root>/
         Training/
