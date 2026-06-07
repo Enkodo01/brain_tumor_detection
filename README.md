@@ -24,7 +24,7 @@ regulatory clearance and must not inform medical decisions.
 |------:|-------|--------|
 | 0 | PyTorch + Lightning + Hydra + W&B foundation; thin vertical slice on both tasks; tests + CI | Done |
 | 1 | Classification depth: EfficientNet-B0, ViT-Small/16, Swin-Tiny; 3-seed sweep; temperature-scaling calibration | Done |
-| 2 | BraTS-GLI 2023 segmentation: 3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 | In progress (code complete, awaiting data + GPU sweep) |
+| 2 | BraTS-GLI 2023 segmentation: 2D/3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 + paired Wilcoxon | Done |
 | 3 | MTL experiment + headline results table + model card | Pending |
 
 ---
@@ -170,6 +170,93 @@ section there for design rationale.
 
 ---
 
+## Phase 2 results — segmentation
+
+Three architectures, three seeds each (9 runs), 30 epochs on BraTS-GLI 2023 (1,251
+multimodal cases, 4 MRI modalities). All models share the same preprocessing
+(foreground-cropped, z-scored volumes), the same seeded train/val split, and a
+DiceCE loss. Metrics are computed on full 3D volumes — the 2D U-Net predicts
+slice-by-slice and is stacked back into a volume before scoring, so the comparison is
+apples-to-apples. Dice and 95th-percentile Hausdorff distance (HD95, mm) on the three
+nested regions whole tumor / tumor core / enhancing tumor.
+
+### Headline table
+
+| Model | Dice WT | Dice TC | Dice ET | Dice mean | HD95 WT | HD95 TC | HD95 ET |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2D U-Net | 0.830 ± 0.014 | 0.761 ± 0.029 | 0.735 ± 0.042 | 0.775 ± 0.025 | 61.1 | 71.0 | 65.3 |
+| 3D U-Net | 0.905 ± 0.005 | 0.862 ± 0.009 | 0.807 ± 0.026 | 0.858 ± 0.012 | 11.5 | 9.7 | 8.5 |
+| **Swin-UNETR** | **0.919 ± 0.008** | **0.892 ± 0.010** | **0.870 ± 0.002** | **0.894 ± 0.004** | **8.7** | **6.8** | **5.5** |
+
+A clean monotonic ladder on Dice — 2D → 3D → Swin-UNETR — with the architecture gap
+widening on the harder regions (ET: 0.735 → 0.807 → 0.870).
+
+**The HD95 story.** The most dramatic gap isn't Dice, it's boundary distance. The 2D
+U-Net's HD95 explodes to ~60–70 mm versus ~6–11 mm for the volumetric models.
+Predicting each axial slice independently produces 3D-*inconsistent* false positives —
+stray blobs on slices far from the tumor. Dice (an overlap measure) barely notices a
+few stray voxels; HD95 (a worst-case boundary distance) is dominated by them. A concrete
+demonstration of *why* volumetric context matters beyond the headline Dice number. (No
+connected-component post-processing was applied — it would mitigate the 2D HD95 but is
+orthogonal to the architecture comparison.)
+
+### Statistical significance (paired Wilcoxon)
+
+Wilcoxon signed-rank test on per-case Dice over the 125 validation cases (seed 0),
+paired by case across models.
+
+| Comparison | Region | median ΔDice | p |
+|---|---|---:|---:|
+| Swin-UNETR vs 3D U-Net | WT | +0.016 | 1.0e-18 |
+| Swin-UNETR vs 3D U-Net | TC | +0.011 | 6.3e-14 |
+| Swin-UNETR vs 3D U-Net | ET | +0.035 | 6.1e-20 |
+| 3D U-Net vs 2D U-Net | WT / TC / ET | +0.053 … +0.101 | < 1e-19 |
+| Swin-UNETR vs 2D U-Net | WT / TC / ET | +0.073 … +0.119 | < 1e-19 |
+
+**Finding.** Every pairwise gap is significant. Unlike the Phase 1 classification result
+— where the top architectures were statistically tied — even Swin-UNETR's modest +0.016
+WT lead over the 3D U-Net is highly significant (p ≈ 1e-18): small, but *consistent*
+across cases. Architecture choice matters more for volumetric segmentation than it did
+for 2D classification.
+
+### Qualitative overlays
+
+One representative validation case; each panel is T1c · ground truth · prediction
+(enhancing tumor red, tumor core green, whole tumor blue).
+
+| 2D U-Net | 3D U-Net | Swin-UNETR |
+|---|---|---|
+| ![](assets/seg_overlays/unet2d_seed0_BraTS-GLI-00140-000.png) | ![](assets/seg_overlays/unet3d_seed0_BraTS-GLI-00140-000.png) | ![](assets/seg_overlays/swin_unetr_seed0_BraTS-GLI-00140-000.png) |
+
+### Reproducing these numbers
+
+```bash
+# One-time: precompute cropped + normalized .npy for fast training I/O
+python scripts/preprocess_brats.py --in data/brats2023_gli --out data/brats2023_gli_npy
+
+# 3D models: 2 architectures x 3 seeds (needs CUDA; ~5-6 GPU-hours on RTX 3090)
+python -m src.train -m experiment=seg_unet3d,seg_swin_unetr seed=0,1,2 \
+    logger=csv_wandb data=brats_gli_npy data.batch_size=4 data.num_workers=16 \
+    trainer.max_epochs=30 trainer.check_val_every_n_epoch=10
+
+# 2D U-Net ablation: 3 seeds (~1 GPU-hour)
+python -m src.train -m experiment=seg_baseline seed=0,1,2 \
+    logger=csv_wandb trainer.max_epochs=30 trainer.check_val_every_n_epoch=10
+
+# Mean+/-std results table from the CSV logs (keeps latest run per model/seed)
+python scripts/seg_results_table.py outputs/csv
+
+# Per-case Dice + qualitative overlays (one checkpoint per model, same seed -> paired)
+python scripts/eval_seg.py <unet2d_ckpt> --seed 0
+python scripts/eval_seg.py <unet3d_ckpt> --seed 0
+python scripts/eval_seg.py <swin_ckpt>   --seed 0
+
+# Paired Wilcoxon across models
+python scripts/seg_significance.py
+```
+
+---
+
 ## Getting started
 
 ```bash
@@ -205,10 +292,12 @@ LOGGER=wandb bash scripts/run_cls_sweep.sh
 # 3-seed sweep, single architecture
 python -m src.train -m experiment=cls_effnet seed=0,1,2 logger=wandb
 
-# Segmentation — requires the [seg] extras and BraTS data (see data/README.md)
-python -m src.train experiment=seg_baseline      trainer=gpu  # 2D U-Net ablation
-python -m src.train experiment=seg_unet3d        trainer=gpu  # 3D U-Net
-python -m src.train experiment=seg_swin_unetr    trainer=gpu  # Swin-UNETR
+# Segmentation — requires the [seg] extras + BraTS data precomputed to .npy
+# (see data/README.md and scripts/preprocess_brats.py). The experiment configs
+# already select the GPU trainer; the 3D models read the precomputed .npy path.
+python -m src.train experiment=seg_baseline   logger=csv_wandb                     # 2D U-Net ablation
+python -m src.train experiment=seg_unet3d     logger=csv_wandb data=brats_gli_npy  # 3D U-Net
+python -m src.train experiment=seg_swin_unetr logger=csv_wandb data=brats_gli_npy  # Swin-UNETR
 ```
 
 ### Tests
