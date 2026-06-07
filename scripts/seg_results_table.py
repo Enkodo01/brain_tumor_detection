@@ -13,38 +13,23 @@ Usage:
 
 from __future__ import annotations
 
-import contextlib
-import csv
 import math
 import statistics
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from src.csvlog import final_values, find_metrics, max_epoch, read_hparams  # noqa: E402
 
 REGIONS = ("WT", "TC", "ET")
 
 
-def _find_metrics(args: list[str]) -> list[Path]:
-    if not args:
-        args = ["outputs/csv"]
-    files: list[Path] = []
-    for a in args:
-        p = Path(a)
-        if p.is_file() and p.name == "metrics.csv":
-            files.append(p)
-        elif p.is_dir():
-            files.extend(sorted(p.glob("**/metrics.csv")))
-    return files
-
-
 def _run_info(metrics_csv: Path) -> dict:
     """Model name, seed, and the trainer settings needed to filter out smokes."""
-    hp = metrics_csv.parent / "hparams.yaml"
-    cfg = yaml.safe_load(hp.read_text()) if hp.is_file() else {}
-    cfg = cfg or {}
-    target = ""
+    cfg = read_hparams(metrics_csv)
     model = cfg.get("model")
+    target = ""
     if isinstance(model, dict) and isinstance(model.get("model"), dict):
         target = str(model["model"].get("_target_", ""))
     name = None
@@ -63,33 +48,6 @@ def _run_info(metrics_csv: Path) -> dict:
     }
 
 
-def _max_epoch(metrics_csv: Path) -> int:
-    mx = -1
-    with metrics_csv.open() as f:
-        for row in csv.DictReader(f):
-            e = row.get("epoch")
-            if e not in ("", None):
-                with contextlib.suppress(ValueError):
-                    mx = max(mx, int(float(e)))
-    return mx
-
-
-def _final_val_metrics(metrics_csv: Path) -> dict[str, float]:
-    """Last non-empty value of every ``val/`` column (the final validation epoch)."""
-    out: dict[str, float] = {}
-    with metrics_csv.open() as f:
-        for row in csv.DictReader(f):
-            for k, v in row.items():
-                if k.startswith("val/") and v not in ("", None):
-                    try:
-                        fv = float(v)
-                    except ValueError:
-                        continue
-                    if not math.isnan(fv):
-                        out[k] = fv
-    return out
-
-
 def _fmt(values: list[float]) -> str:
     vals = [v for v in values if not math.isnan(v)]
     if not vals:
@@ -100,7 +58,7 @@ def _fmt(values: list[float]) -> str:
 
 
 def main() -> None:
-    files = _find_metrics(sys.argv[1:])
+    files = find_metrics(sys.argv[1:])
     if not files:
         print("No metrics.csv found.", file=sys.stderr)
         sys.exit(1)
@@ -111,7 +69,7 @@ def main() -> None:
     skipped = 0
     for fp in files:
         info = _run_info(fp)
-        last_epoch = _max_epoch(fp)
+        last_epoch = max_epoch(fp)
         completed = (
             info["name"] is not None
             and not info["limited"]
@@ -124,7 +82,7 @@ def main() -> None:
         key = (info["name"], info["seed"])
         ts = fp.parent.parent.name  # outputs/csv/<timestamp>/version_0/metrics.csv
         if key not in latest or ts > latest[key][0]:
-            latest[key] = (ts, _final_val_metrics(fp), last_epoch)
+            latest[key] = (ts, final_values(fp), last_epoch)
 
     print("## Completed segmentation runs (latest per model/seed)\n")
     runs: list[tuple[str, int | None, dict[str, float]]] = []

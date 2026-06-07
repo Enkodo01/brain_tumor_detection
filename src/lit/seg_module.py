@@ -105,31 +105,13 @@ class SegmentationModule(L.LightningModule):
         self._val_dice.reset()
         self._val_hd95.reset()
 
-    def _predict_volume_2d(self, image: torch.Tensor) -> torch.Tensor:
-        """Run the 2D model over every axial slice and stack into a 3D prediction.
-
-        ``image`` is ``(1, C, H, W, D)``. Slices become the batch dim; H/W are zero-padded
-        to a multiple of 16 (the 2D U-Net has four stride-2 levels) and cropped back.
-        """
-        from torch.nn import functional as F
-
-        vol = image[0].permute(3, 0, 1, 2)  # (D, C, H, W)
-        depth, _, h, w = vol.shape
-        ph, pw = (16 - h % 16) % 16, (16 - w % 16) % 16
-        vol = F.pad(vol, (0, pw, 0, ph))
-        chunks = []
-        with torch.no_grad():
-            for start in range(0, depth, 32):
-                logits = self.model(vol[start : start + 32])
-                chunks.append((logits.sigmoid() > 0.5).float())
-        pred = torch.cat(chunks, dim=0)[:, :, :h, :w]  # (D, R, H, W)
-        return pred.permute(1, 2, 3, 0).unsqueeze(0)  # (1, R, H, W, D)
-
     def validation_step(self, batch: dict[str, torch.Tensor], batch_idx: int) -> None:
         del batch_idx
         image, target = self._extract_image_label(batch)
         if self.mode == "2d":
-            pred = self._predict_volume_2d(image)
+            from src.models.segmentation.inference import predict_volume_2d
+
+            pred = predict_volume_2d(self.model, image)
         else:
             from monai.inferers import sliding_window_inference
 

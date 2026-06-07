@@ -169,9 +169,6 @@ LOGGER=wandb bash scripts/run_cls_sweep.sh
 .venv/bin/python -m scripts.eval_explain experiment=cls_swin arch=swin
 ```
 
-The full plan is checked into `/Users/moi/.claude/plans/` — see the `Decisions (locked)`
-section there for design rationale.
-
 ---
 
 ## Phase 2 results — segmentation

@@ -20,6 +20,7 @@ from src.data.brats import (
     build_monai_dicts,
     discover_brats_cases,
     discover_precomputed_records,
+    train_val_split,
 )
 from src.data.kaggle_cls import KaggleClsDataset
 
@@ -159,13 +160,7 @@ class BraTSDataModule(L.LightningDataModule):
                 raise RuntimeError(f"No labelled BraTS cases found under {self.root}")
             records = build_monai_dicts(labelled)
 
-        rng = np.random.default_rng(self.seed)
-        idx = np.arange(len(records))
-        rng.shuffle(idx)
-        n_val = max(1, int(len(idx) * self.val_fraction))
-        val_idx, train_idx = idx[:n_val], idx[n_val:]
-        train_records = [records[i] for i in train_idx]
-        val_records = [records[i] for i in val_idx]
+        train_records, val_records = train_val_split(records, self.val_fraction, self.seed)
 
         train_tx = (
             self.train_transform_factory() if self.train_transform_factory is not None else None
@@ -267,13 +262,7 @@ class BraTS2DDataModule(L.LightningDataModule):
         records = discover_precomputed_records(self.root)
         if not records:
             raise RuntimeError(f"No precomputed .npy cases found under {self.root}")
-        rng = np.random.default_rng(self.seed)
-        idx = np.arange(len(records))
-        rng.shuffle(idx)
-        n_val = max(1, int(len(idx) * self.val_fraction))
-        val_idx, train_idx = idx[:n_val], idx[n_val:]
-        train_records = [records[i] for i in train_idx]
-        val_records = [records[i] for i in val_idx]
+        train_records, val_records = train_val_split(records, self.val_fraction, self.seed)
         self._train_ds = BraTSSliceTrainDataset(
             train_records,
             patch_size=self.patch_size,

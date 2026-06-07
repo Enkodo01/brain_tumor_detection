@@ -173,6 +173,21 @@ def build_monai_dicts(
     return out
 
 
+def train_val_split(
+    records: list[dict[str, object]], val_fraction: float, seed: int
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    """Deterministic seed-shuffled split. The same seed yields the same validation cases
+    across the 2D and 3D datamodules and the eval scripts, so model comparisons are paired.
+    """
+    rng = np.random.default_rng(seed)
+    idx = np.arange(len(records))
+    rng.shuffle(idx)
+    n_val = max(1, int(len(idx) * val_fraction))
+    train = [records[i] for i in idx[n_val:]]
+    val = [records[i] for i in idx[:n_val]]
+    return train, val
+
+
 def zscore_within_mask(
     volume: np.ndarray | torch.Tensor, eps: float = 1e-6
 ) -> np.ndarray | torch.Tensor:

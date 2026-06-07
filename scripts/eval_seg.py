@@ -29,7 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.data.brats import (  # noqa: E402
     discover_precomputed_records,
     labels_to_brats_regions,
+    train_val_split,
 )
+from src.models.segmentation.inference import predict_volume_2d  # noqa: E402
 from src.models.segmentation.swin_unetr import build_swin_unetr  # noqa: E402
 from src.models.segmentation.unet2d import build_unet2d  # noqa: E402
 from src.models.segmentation.unet3d import build_unet3d  # noqa: E402
@@ -65,31 +67,10 @@ def _load_model(ckpt_path: Path, device: torch.device):
     return name, model, mode, roi, sw_batch, overlap
 
 
-def _predict_2d(model, image: torch.Tensor) -> torch.Tensor:
-    """Per-slice 2D prediction stacked into a volume. image (1,C,H,W,D) -> (R,H,W,D)."""
-    import torch.nn.functional as F
-
-    vol = image[0].permute(3, 0, 1, 2)  # (D, C, H, W)
-    depth, _, h, w = vol.shape
-    ph, pw = (16 - h % 16) % 16, (16 - w % 16) % 16
-    vol = F.pad(vol, (0, pw, 0, ph))
-    chunks = []
-    with torch.no_grad():
-        for start in range(0, depth, 32):
-            logits = model(vol[start : start + 32])
-            chunks.append((logits.sigmoid() > 0.5).float())
-    pred = torch.cat(chunks, dim=0)[:, :, :h, :w]  # (D, R, H, W)
-    return pred.permute(1, 2, 3, 0)  # (R, H, W, D)
-
-
 def _val_records(seed: int, root: str, val_fraction: float = 0.1) -> list[dict]:
-    """Reproduce BraTSDataModule's seed-shuffled val split exactly."""
-    records = discover_precomputed_records(root)
-    rng = np.random.default_rng(seed)
-    idx = np.arange(len(records))
-    rng.shuffle(idx)
-    n_val = max(1, int(len(idx) * val_fraction))
-    return [records[i] for i in idx[:n_val]]
+    """The same seed-shuffled val split the datamodule uses, so eval matches training."""
+    _, val = train_val_split(discover_precomputed_records(root), val_fraction, seed)
+    return val
 
 
 def _dice(pred: torch.Tensor, gt: torch.Tensor) -> float:
@@ -154,7 +135,7 @@ def main() -> None:
         label = torch.as_tensor(np.load(rec["label"]).astype("float32"))
         gt = labels_to_brats_regions(label[0]).to(device)  # (3, H, W, D)
         if mode == "2d":
-            pred = _predict_2d(model, image)  # (3, H, W, D)
+            pred = predict_volume_2d(model, image)[0]  # (3, H, W, D)
         else:
             with torch.no_grad():
                 logits = sliding_window_inference(image, roi, sw_batch, model, overlap=overlap)

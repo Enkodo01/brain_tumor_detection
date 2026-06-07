@@ -11,31 +11,19 @@ Usage:
 
 from __future__ import annotations
 
-import contextlib
-import csv
 import statistics
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from src.csvlog import final_values, find_metrics, max_epoch, read_hparams  # noqa: E402
 
 METRICS = ["val/acc", "val/ece", "val/f1", "val/auroc"]
 
 
-def _find_metrics(args: list[str]) -> list[Path]:
-    bases = [Path(a) for a in (args or ["outputs/csv"])]
-    files: list[Path] = []
-    for p in bases:
-        if p.is_file() and p.name == "metrics.csv":
-            files.append(p)
-        elif p.is_dir():
-            files.extend(sorted(p.glob("**/metrics.csv")))
-    return files
-
-
 def _run_info(metrics_csv: Path) -> dict:
-    hp = metrics_csv.parent / "hparams.yaml"
-    cfg = (yaml.safe_load(hp.read_text()) if hp.is_file() else {}) or {}
+    cfg = read_hparams(metrics_csv)
     model = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
     trainer = cfg.get("trainer") or {}
     return {
@@ -45,29 +33,6 @@ def _run_info(metrics_csv: Path) -> dict:
         "max_epochs": trainer.get("max_epochs") or 0,
         "limited": trainer.get("limit_train_batches") is not None,
     }
-
-
-def _max_epoch(metrics_csv: Path) -> int:
-    mx = -1
-    with metrics_csv.open() as f:
-        for row in csv.DictReader(f):
-            e = row.get("epoch")
-            if e not in ("", None):
-                with contextlib.suppress(ValueError):
-                    mx = max(mx, int(float(e)))
-    return mx
-
-
-def _final_vals(metrics_csv: Path) -> dict[str, float]:
-    out: dict[str, float] = {}
-    with metrics_csv.open() as f:
-        for row in csv.DictReader(f):
-            for k in METRICS:
-                v = row.get(k)
-                if v not in ("", None):
-                    with contextlib.suppress(ValueError):
-                        out[k] = float(v)
-    return out
 
 
 def _fmt(values: list[float], pct: bool = False) -> str:
@@ -82,12 +47,12 @@ def _fmt(values: list[float], pct: bool = False) -> str:
 
 
 def main() -> None:
-    files = _find_metrics(sys.argv[1:])
+    files = find_metrics(sys.argv[1:])
     # Keep the latest completed MTL run per (alpha, seed).
     latest: dict[tuple, tuple] = {}
     for fp in files:
         info = _run_info(fp)
-        last = _max_epoch(fp)
+        last = max_epoch(fp)
         ok = (
             info["is_mtl"]
             and not info["limited"]
@@ -99,7 +64,7 @@ def main() -> None:
         key = (info["alpha"], info["seed"])
         ts = fp.parent.parent.name
         if key not in latest or ts > latest[key][0]:
-            latest[key] = (ts, _final_vals(fp))
+            latest[key] = (ts, final_values(fp))
 
     if not latest:
         print("No completed MTL runs found.", file=sys.stderr)

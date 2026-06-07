@@ -41,12 +41,10 @@ lightning_logs/
 .vscode/
 .idea/
 
-# Claude Code
-.claude/
-
 # Allow committed result assets
 !assets/**/*.png
 
+NOTES.md
 HANDOFF.md
 outputs_runpod/
 /data/

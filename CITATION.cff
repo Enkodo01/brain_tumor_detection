@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it as below."
+title: "Brain Tumor MRI: Classification, Segmentation, and a Multi-Task Study"
+abstract: >-
+  A reproducible PyTorch benchmark on brain MRI pairing 4-class classification
+  (Kaggle) with 3D tumor segmentation (BraTS-GLI 2023), and a multi-task study of
+  whether an auxiliary segmentation head improves classification calibration through
+  shared encoder features.
+authors:
+  - family-names: Daville
+    given-names: Victor
+license: MIT
+repository-code: "https://github.com/Enkodo01/brain_tumor_detection"
+date-released: "2026-06-07"
+keywords:
+  - deep learning
+  - medical imaging
+  - brain MRI
+  - multi-task learning
+  - segmentation
+  - calibration
+  - uncertainty quantification
