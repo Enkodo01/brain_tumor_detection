@@ -1,0 +1,13 @@
+# @package data
+# 2D axial-slice view of the precomputed BraTS-GLI volumes for the U-Net ablation.
+# Same .npy + same seeded split as brats_gli_npy, so the val cases match the 3D models.
+_target_: src.data.datamodule.BraTS2DDataModule
+root: ${oc.env:BRATS_NPY_ROOT,data/brats2023_gli_npy}
+batch_size: 32
+num_workers: 8
+val_fraction: 0.1
+patch_size: 128
+pos_frac: 0.9
+slices_per_case: 8
+seed: ${seed}
+persistent_workers: true

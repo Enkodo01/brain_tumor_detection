@@ -1,14 +1,13 @@
 # @package _global_
+# 2D U-Net ablation: trains on axial slices, validates per-slice scored in 3D.
 defaults:
-  - override /data: brats_gli
+  - override /data: brats_gli_2d
   - override /model: unet2d
   - override /trainer: gpu
 
 seed: 0
 test: false
 
-# BraTS sliding-window validation is slow; run it every 5 epochs.
-# Kept on the same schedule as the 3D rows so the ablation is comparable.
 trainer:
-  check_val_every_n_epoch: 5
-  max_epochs: 100
+  check_val_every_n_epoch: 10
+  max_epochs: 30

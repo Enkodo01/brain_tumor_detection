@@ -32,6 +32,7 @@ class SegmentationModule(L.LightningModule):
         sw_batch_size: int = 4,
         sw_overlap: float = 0.5,
         loss: str = "dicece",
+        mode: str = "3d",
     ) -> None:
         super().__init__()
         self.save_hyperparameters(ignore=["model", "optimizer", "scheduler"])
@@ -41,6 +42,12 @@ class SegmentationModule(L.LightningModule):
         self.roi_size = roi_size
         self.sw_batch_size = sw_batch_size
         self.sw_overlap = sw_overlap
+        # "3d": volumetric sliding-window validation. "2d": the model is a 2D net trained
+        # on slices; validation predicts each axial slice and stacks them back into a
+        # volume so Dice/HD95 are still computed in 3D (comparable to the 3D models).
+        if mode not in ("3d", "2d"):
+            raise ValueError(f"Unknown mode '{mode}', expected '3d' or '2d'")
+        self.mode = mode
 
         # Lazy imports keep this importable in environments without the [seg] extras
         # at module-load time (e.g. CI subsets that test only classification code).
@@ -98,20 +105,43 @@ class SegmentationModule(L.LightningModule):
         self._val_dice.reset()
         self._val_hd95.reset()
 
+    def _predict_volume_2d(self, image: torch.Tensor) -> torch.Tensor:
+        """Run the 2D model over every axial slice and stack into a 3D prediction.
+
+        ``image`` is ``(1, C, H, W, D)``. Slices become the batch dim; H/W are zero-padded
+        to a multiple of 16 (the 2D U-Net has four stride-2 levels) and cropped back.
+        """
+        from torch.nn import functional as F
+
+        vol = image[0].permute(3, 0, 1, 2)  # (D, C, H, W)
+        depth, _, h, w = vol.shape
+        ph, pw = (16 - h % 16) % 16, (16 - w % 16) % 16
+        vol = F.pad(vol, (0, pw, 0, ph))
+        chunks = []
+        with torch.no_grad():
+            for start in range(0, depth, 32):
+                logits = self.model(vol[start : start + 32])
+                chunks.append((logits.sigmoid() > 0.5).float())
+        pred = torch.cat(chunks, dim=0)[:, :, :h, :w]  # (D, R, H, W)
+        return pred.permute(1, 2, 3, 0).unsqueeze(0)  # (1, R, H, W, D)
+
     def validation_step(self, batch: dict[str, torch.Tensor], batch_idx: int) -> None:
         del batch_idx
-        from monai.inferers import sliding_window_inference
-
         image, target = self._extract_image_label(batch)
-        with torch.no_grad():
-            logits = sliding_window_inference(
-                inputs=image,
-                roi_size=self.roi_size,
-                sw_batch_size=self.sw_batch_size,
-                predictor=self.model,
-                overlap=self.sw_overlap,
-            )
-        pred = (logits.sigmoid() > 0.5).float()
+        if self.mode == "2d":
+            pred = self._predict_volume_2d(image)
+        else:
+            from monai.inferers import sliding_window_inference
+
+            with torch.no_grad():
+                logits = sliding_window_inference(
+                    inputs=image,
+                    roi_size=self.roi_size,
+                    sw_batch_size=self.sw_batch_size,
+                    predictor=self.model,
+                    overlap=self.sw_overlap,
+                )
+            pred = (logits.sigmoid() > 0.5).float()
         self._val_dice(y_pred=pred, y=target)
         self._val_hd95(y_pred=pred, y=target)
 

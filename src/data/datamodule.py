@@ -225,3 +225,81 @@ class BraTSDataModule(L.LightningDataModule):
             persistent_workers=self.persistent_workers,
             multiprocessing_context="spawn" if self.num_workers > 0 else None,
         )
+
+
+class BraTS2DDataModule(L.LightningDataModule):
+    """2D axial-slice DataModule for the U-Net ablation, over precomputed .npy volumes.
+
+    Train yields tumor-biased 2D slices (uniform shape, so batches collate); val yields
+    full 3D volumes (batch size 1) which the 2D-mode ``SegmentationModule`` predicts
+    slice-by-slice and scores in 3D. Uses the same seeded split as ``BraTSDataModule``
+    so the val cases match the 3D models exactly.
+    """
+
+    def __init__(
+        self,
+        root: str | Path,
+        batch_size: int = 32,
+        num_workers: int = 8,
+        val_fraction: float = 0.1,
+        patch_size: int = 128,
+        pos_frac: float = 0.9,
+        slices_per_case: int = 8,
+        seed: int = 0,
+        persistent_workers: bool = True,
+    ) -> None:
+        super().__init__()
+        self.root = Path(root)
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        self.val_fraction = val_fraction
+        self.patch_size = patch_size
+        self.pos_frac = pos_frac
+        self.slices_per_case = slices_per_case
+        self.seed = seed
+        self.persistent_workers = persistent_workers and num_workers > 0
+        self._train_ds: Any = None
+        self._val_ds: Any = None
+
+    def setup(self, stage: str | None = None) -> None:
+        from src.data.brats_slices import BraTSSliceTrainDataset, BraTSVolumeDataset
+
+        records = discover_precomputed_records(self.root)
+        if not records:
+            raise RuntimeError(f"No precomputed .npy cases found under {self.root}")
+        rng = np.random.default_rng(self.seed)
+        idx = np.arange(len(records))
+        rng.shuffle(idx)
+        n_val = max(1, int(len(idx) * self.val_fraction))
+        val_idx, train_idx = idx[:n_val], idx[n_val:]
+        train_records = [records[i] for i in train_idx]
+        val_records = [records[i] for i in val_idx]
+        self._train_ds = BraTSSliceTrainDataset(
+            train_records,
+            patch_size=self.patch_size,
+            pos_frac=self.pos_frac,
+            slices_per_case=self.slices_per_case,
+        )
+        self._val_ds = BraTSVolumeDataset(val_records)
+
+    def train_dataloader(self) -> DataLoader:
+        return DataLoader(
+            self._train_ds,
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=self.num_workers,
+            pin_memory=True,
+            persistent_workers=self.persistent_workers,
+            multiprocessing_context="spawn" if self.num_workers > 0 else None,
+        )
+
+    def val_dataloader(self) -> DataLoader:
+        return DataLoader(
+            self._val_ds,
+            batch_size=1,
+            shuffle=False,
+            num_workers=self.num_workers,
+            pin_memory=True,
+            persistent_workers=self.persistent_workers,
+            multiprocessing_context="spawn" if self.num_workers > 0 else None,
+        )
