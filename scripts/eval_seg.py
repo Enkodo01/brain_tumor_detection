@@ -31,6 +31,7 @@ from src.data.brats import (  # noqa: E402
     labels_to_brats_regions,
 )
 from src.models.segmentation.swin_unetr import build_swin_unetr  # noqa: E402
+from src.models.segmentation.unet2d import build_unet2d  # noqa: E402
 from src.models.segmentation.unet3d import build_unet3d  # noqa: E402
 
 REGIONS = ("WT", "TC", "ET")
@@ -47,6 +48,8 @@ def _load_model(ckpt_path: Path, device: torch.device):
         name, model = "swin_unetr", build_swin_unetr(**mcfg)
     elif "unet3d" in target:
         name, model = "unet3d", build_unet3d(**mcfg)
+    elif "unet2d" in target:
+        name, model = "unet2d", build_unet2d(**mcfg)
     else:
         raise ValueError(f"Unsupported model target: {target}")
 
@@ -55,10 +58,28 @@ def _load_model(ckpt_path: Path, device: torch.device):
     model.load_state_dict(model_state)
     model.eval().to(device)
 
+    mode = str(cfg["model"].get("mode", "3d"))
     roi = tuple(cfg["model"].get("roi_size", [96, 96, 96]))
     sw_batch = int(cfg["model"].get("sw_batch_size", 4))
     overlap = float(cfg["model"].get("sw_overlap", 0.5))
-    return name, model, roi, sw_batch, overlap
+    return name, model, mode, roi, sw_batch, overlap
+
+
+def _predict_2d(model, image: torch.Tensor) -> torch.Tensor:
+    """Per-slice 2D prediction stacked into a volume. image (1,C,H,W,D) -> (R,H,W,D)."""
+    import torch.nn.functional as F
+
+    vol = image[0].permute(3, 0, 1, 2)  # (D, C, H, W)
+    depth, _, h, w = vol.shape
+    ph, pw = (16 - h % 16) % 16, (16 - w % 16) % 16
+    vol = F.pad(vol, (0, pw, 0, ph))
+    chunks = []
+    with torch.no_grad():
+        for start in range(0, depth, 32):
+            logits = model(vol[start : start + 32])
+            chunks.append((logits.sigmoid() > 0.5).float())
+    pred = torch.cat(chunks, dim=0)[:, :, :h, :w]  # (D, R, H, W)
+    return pred.permute(1, 2, 3, 0)  # (R, H, W, D)
 
 
 def _val_records(seed: int, root: str, val_fraction: float = 0.1) -> list[dict]:
@@ -123,18 +144,21 @@ def main() -> None:
     args = ap.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    name, model, roi, sw_batch, overlap = _load_model(Path(args.ckpt), device)
+    name, model, mode, roi, sw_batch, overlap = _load_model(Path(args.ckpt), device)
     records = _val_records(args.seed, args.root)
-    print(f"[eval] {name} seed={args.seed}: {len(records)} val cases on {device}")
+    print(f"[eval] {name} ({mode}) seed={args.seed}: {len(records)} val cases on {device}")
 
     rows: list[dict] = []
     for i, rec in enumerate(records):
         image = torch.as_tensor(np.load(rec["image"]).astype("float32"))[None].to(device)
         label = torch.as_tensor(np.load(rec["label"]).astype("float32"))
         gt = labels_to_brats_regions(label[0]).to(device)  # (3, H, W, D)
-        with torch.no_grad():
-            logits = sliding_window_inference(image, roi, sw_batch, model, overlap=overlap)
-        pred = (torch.sigmoid(logits)[0] > 0.5).float()
+        if mode == "2d":
+            pred = _predict_2d(model, image)  # (3, H, W, D)
+        else:
+            with torch.no_grad():
+                logits = sliding_window_inference(image, roi, sw_batch, model, overlap=overlap)
+            pred = (torch.sigmoid(logits)[0] > 0.5).float()
         row = {"case_id": rec["case_id"]}
         for r, gch, pch in zip(REGIONS, gt, pred, strict=True):
             row[f"dice_{r}"] = round(_dice(pch, gch), 4)
