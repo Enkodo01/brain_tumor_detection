@@ -3,6 +3,10 @@
 > **Research question.** Does an auxiliary BraTS tumor-segmentation head improve
 > classification calibration and accuracy on the Kaggle 4-class brain MRI task by
 > producing better shared encoder features?
+>
+> **Answer.** Yes — for *calibration*. A small auxiliary segmentation loss cuts
+> held-out test ECE by ~30% (0.054 → 0.038) with no statistically significant change
+> in accuracy. See the Phase 3 results section below.
 
 This repository hosts a reproducible PyTorch benchmark on brain MRI that pairs two tasks
 and studies whether they help each other:
@@ -25,7 +29,7 @@ regulatory clearance and must not inform medical decisions.
 | 0 | PyTorch + Lightning + Hydra + W&B foundation; thin vertical slice on both tasks; tests + CI | Done |
 | 1 | Classification depth: EfficientNet-B0, ViT-Small/16, Swin-Tiny; 3-seed sweep; temperature-scaling calibration | Done |
 | 2 | BraTS-GLI 2023 segmentation: 2D/3D U-Net + Swin-UNETR (MONAI); per-region Dice + HD95 + paired Wilcoxon | Done |
-| 3 | MTL experiment + headline results table + model card | Pending |
+| 3 | MTL experiment: shared-encoder cls + auxiliary seg; α ablation; held-out test + McNemar | Done |
 
 ---
 
@@ -257,6 +261,68 @@ python scripts/seg_significance.py
 
 ---
 
+## Phase 3 results — multi-task learning
+
+The headline experiment: a **shared EfficientNet-B0 encoder** with two heads — a
+classification head (Kaggle 4-class) and a U-Net segmentation decoder (BraTS 2D tumor
+slices) — trained jointly with `L = L_cls + α·L_seg`. `α = 0` is the classification-only
+baseline using the *identical* data pipeline and schedule, so sweeping α isolates the
+auxiliary task's effect. Three seeds per α; classification metrics are reported on the
+held-out Kaggle `Testing` split (same touch-test-once discipline as Phase 1).
+
+### Held-out test results (3-seed mean ± std)
+
+| α | Test acc (%) | Test ECE |
+|---|---:|---:|
+| 0 (baseline) | 95.6 ± 0.3 | 0.054 ± 0.003 |
+| **0.1** | 94.9 ± 1.1 | **0.038 ± 0.005** |
+| 0.5 | 94.7 ± 0.8 | 0.045 ± 0.002 |
+| 1.0 | 94.9 ± 0.5 | 0.045 ± 0.008 |
+
+**Calibration improves, accuracy holds.** The auxiliary segmentation task cuts test ECE
+by ~30% at α = 0.1 (0.054 → 0.038), and the ±std ranges do not overlap across the three
+seeds — a consistent effect. Calibration follows an inverted-U in α (best at 0.1,
+regressing toward baseline as the seg loss starts to dominate). Test accuracy is
+statistically unchanged (overlapping CIs; per-seed McNemar flips direction across seeds,
+i.e. no systematic accuracy effect).
+
+The *validation* set told a misleading story (~99% acc, an apparent ~1 pp drop under MTL)
+because the Kaggle `Training` split has near-duplicate slices that leak into a random
+val split. On the leakage-free `Testing` set the accuracy gap evaporates and only the
+calibration gain remains — a good reminder of why the held-out split matters.
+
+### Interpretation
+
+This is the repo's headline: **learning to segment tumors (BraTS) regularizes the shared
+encoder toward better-calibrated tumor classification (Kaggle), at no accuracy cost** — a
+second, *architectural* route to calibration that complements Phase 1's post-hoc
+temperature scaling. For medical decision-support, where trustworthy confidence gates
+human review, that is a meaningful gain.
+
+Honest caveats: the two tasks use different datasets (cross-dataset MTL as feature
+regularization, not joint labels); the benefit is in calibration, not accuracy; and α
+must be tuned (too large erodes the gain). A null result would have been reported the same.
+
+### Reproducing
+
+```bash
+# 12 runs: alpha in {0, 0.1, 0.5, 1.0} x 3 seeds (needs Kaggle + BraTS .npy; ~3-5 GPU-hours)
+KAGGLE_BRAIN_ROOT=/path/to/kaggle python -m src.train -m experiment=mtl \
+    model.alpha=0,0.1,0.5,1.0 seed=0,1,2 logger=csv_wandb \
+    trainer.max_epochs=30 trainer.check_val_every_n_epoch=1
+
+# Validation acc/ECE vs alpha
+python scripts/mtl_results_table.py outputs/csv
+
+# Held-out test eval per checkpoint (acc + ECE + per-sample predictions)
+KAGGLE_BRAIN_ROOT=/path/to/kaggle python scripts/eval_mtl_test.py <ckpt>
+
+# Test table + McNemar significance
+python scripts/mtl_test_summary.py
+```
+
+---
+
 ## Getting started
 
 ```bash
@@ -298,6 +364,10 @@ python -m src.train -m experiment=cls_effnet seed=0,1,2 logger=wandb
 python -m src.train experiment=seg_baseline   logger=csv_wandb                     # 2D U-Net ablation
 python -m src.train experiment=seg_unet3d     logger=csv_wandb data=brats_gli_npy  # 3D U-Net
 python -m src.train experiment=seg_swin_unetr logger=csv_wandb data=brats_gli_npy  # Swin-UNETR
+
+# Multi-task (Phase 3) — shared encoder, classification + auxiliary segmentation.
+# Needs both datasets; alpha=0 is the classification-only baseline.
+KAGGLE_BRAIN_ROOT=/path/to/kaggle python -m src.train experiment=mtl model.alpha=0.1 logger=csv_wandb
 ```
 
 ### Tests
@@ -365,4 +435,5 @@ export BRATS_ROOT=/data/brats2023_gli
 
 ## License
 
-MIT. See [LICENSE](LICENSE) (added in Phase 3).
+MIT. See [LICENSE](LICENSE). The datasets carry their own terms (Kaggle license; BraTS
+data use agreement) and are not redistributed here — see [data/README.md](data/README.md).
