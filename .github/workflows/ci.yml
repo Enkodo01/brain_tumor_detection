@@ -26,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # Install with dev extras only; cls/seg are heavy and exercised in nightly builds.
+          # Install with dev extras only; the cls and seg extras are heavy and their tests skip without them.
           pip install -e ".[dev]"
 
       - name: Lint (ruff + black)

@@ -25,13 +25,13 @@ The models of this repository are research experiments. None is clinically valid
 
 Mean ± std over 3 seeds.
 
-- **Classification**: Swin-Tiny reaches 96.2% accuracy on the full test set, 94.8% without the test images copied from `Training` and 89.9% without the neighbouring slices of training scans. The ranking (pretrained models above the baseline, Swin-Tiny and ViT-Small tied, both above EfficientNet-B0) holds on every test set. Temperature scaling lowers the ECE on the full test set but raises it on the images without a near copy.
-- **Segmentation** (validation cases): mean Dice 0.894 for Swin-UNETR, 0.858 for the 3D U-Net and 0.775 for the 2D U-Net; all pairwise differences are significant (paired Wilcoxon, p < 1e-13). The 2D U-Net has a much larger HD95 (about 65 mm against 6 to 11 mm), due to isolated false positives on slices far from the tumor.
-- **Multi-task**: the auxiliary segmentation loss lowers the ECE on the full test set (0.054 to 0.038 at α = 0.1) but not without the copied images, and it lowers accuracy by 0.7 to 0.9 points. There is no evidence that it helps the classifier.
+- **Classification**: Swin-Tiny reaches 96.2% accuracy on the full test set. The test images copied from `Training` do not change per-class accuracy; on the images without a near copy in training, its balanced accuracy is 93.6%, with glioma down from 86.7% to 75.5%. Pretrained models beat the baseline on every test set, and Swin-Tiny and ViT-Small beat EfficientNet-B0 on the images without a near copy in every seed. Temperature scaling lowers the ECE on the full test set but raises it on the images without a near copy.
+- **Segmentation** (validation cases): mean Dice 0.894 for Swin-UNETR, 0.858 for the 3D U-Net and 0.775 for the 2D U-Net, as logged by MONAI's `DiceMetric`; all pairwise differences are significant (paired Wilcoxon on per-case Dice, p < 1e-13). The 2D U-Net has a much larger HD95 (about 65 mm against 6 to 11 mm), due to isolated false positives on slices far from the tumor.
+- **Multi-task**: the auxiliary segmentation loss lowers the ECE on the full test set (0.054 to 0.038 at α = 0.1), mostly by making the classifier less underconfident on the "no tumor" class, where it is already right 99.8% of the time. On the tumor classes the gain is within seed noise without the copied images and reverses on the images without a near copy, and accuracy drops by 0.7 to 0.9 points. There is no evidence that it helps the classifier.
 
 ## Limitations
 
-- **Leakage in the Kaggle split**: test accuracies on the full test set are inflated by copies of training images, and calibration measured there does not transfer to new scans. The tables of the README report all classification metrics with and without these images.
+- **Leakage in the Kaggle split**: about a third of the test images are copies of training images, including 371 of the 400 "no tumor" images, so performance on that class for new scans is essentially unmeasured. The README reports every classification metric with and without the copies and the neighbouring slices.
 - **No patient-level split** is possible on the Kaggle data, and the two tasks of the multi-task model come from different patients.
 - **Unknown biases**: both datasets are public research sets with unknown scanner, demographic and acquisition biases. There is no external validation and no fairness audit.
 

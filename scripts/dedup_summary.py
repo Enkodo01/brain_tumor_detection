@@ -4,7 +4,9 @@ Reads assets/dedup/test_duplicates.csv (scripts/find_test_duplicates.py) and the
 test predictions of the classification runs (assets/calibration/test_predictions_*.csv,
 written by scripts/eval_calibration.py) and of the multi-task runs (assets/mtl_eval/*_test.csv,
 written by scripts/eval_mtl_test.py), and runs paired McNemar tests between the
-classification models for each seed. Three test sets:
+classification models for each seed. Almost all "notumor" test images are copies, so removing
+them changes the class mix: per-class and balanced accuracies, and the multi-task metrics on
+the three tumor classes only, separate that from the effect of the copies. Three test sets:
 
   all             the 1,600 Testing images
   no copies       without the images whose nearest Training image has correlation >= 0.97
@@ -84,6 +86,25 @@ def table(runs: dict[str, list[dict[str, np.ndarray]]], keep: dict[str, np.ndarr
     print()
 
 
+def per_class(runs: dict[str, list[dict[str, np.ndarray]]], keep: dict[str, np.ndarray]):
+    print("| Model | Test set | Balanced acc (%) | " + " | ".join(CLASSES) + " |")
+    print("|---|---|---:|" + "---:|" * len(CLASSES))
+    for name, seeds in runs.items():
+        for subset, m in keep.items():
+            accs = [
+                [r["correct"][m & (r["label"] == c)].mean() for c in range(len(CLASSES))]
+                for r in seeds
+            ]
+            per = np.mean(accs, axis=0)
+            bal = [float(np.mean(a)) for a in accs]
+            print(
+                f"| {name} | {subset} | {mean_std(bal, 100, 1)} | "
+                + " | ".join(f"{100 * a:.1f}" for a in per)
+                + " |"
+            )
+    print()
+
+
 def main() -> None:
     with DUPLICATES.open() as f:
         dup = list(csv.DictReader(f))
@@ -109,6 +130,8 @@ def main() -> None:
     }
     print("## Classification models (3 seeds, mean ± std)\n")
     table(cls_runs, keep, ts=True)
+    print("## Per-class accuracy (%, mean over 3 seeds) and balanced accuracy\n")
+    per_class(cls_runs, keep)
 
     print("## McNemar between classification models, per seed (exact mid-P, two-sided)\n")
     print("`b`: A right and B wrong, `c`: A wrong and B right.\n")
@@ -116,7 +139,7 @@ def main() -> None:
     print("|---|---|---|---|---|---|")
     pairs = [("baseline", "effnet"), ("effnet", "vit"), ("effnet", "swin"), ("vit", "swin")]
     runs = {a: cls_runs[label] for a, label in ARCHS.items()}
-    for subset in ("all", "no copies"):
+    for subset in SUBSETS:
         m = keep[subset]
         for a, b in pairs:
             cells = []
@@ -141,6 +164,11 @@ def main() -> None:
         mtl_runs.setdefault(name, []).append(load(path))
     print("## Multi-task models, EfficientNet-B0 encoder (3 seeds, mean ± std)\n")
     table(mtl_runs, keep, ts=False)
+    tumor = np.array([lab != "notumor" for lab in labels])
+    print("## Multi-task models, tumor classes only (3 seeds, mean ± std)\n")
+    table(mtl_runs, {name: m & tumor for name, m in keep.items()}, ts=False)
+    print("## Multi-task models, no tumor class only (3 seeds, mean ± std)\n")
+    table(mtl_runs, {name: m & ~tumor for name, m in keep.items()}, ts=False)
 
 
 if __name__ == "__main__":
