@@ -1,7 +1,7 @@
 # @package data
 # Precomputed (.npy) BraTS-GLI path: deterministic transforms + foreground crop are
 # baked in by scripts/preprocess_brats.py, so training only runs the random transforms.
-# cache_rate stays 0.0 — .npy loads are already fast, and a RAM cache would reintroduce
+# cache_rate stays 0.0 - .npy loads are already fast, and a RAM cache would reintroduce
 # the spawn worker shared-memory copy that bus-errors on this dataset size.
 _target_: src.data.datamodule.BraTSDataModule
 root: ${oc.env:BRATS_NPY_ROOT,data/brats2023_gli_npy}

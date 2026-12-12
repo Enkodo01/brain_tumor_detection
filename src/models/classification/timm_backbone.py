@@ -1,6 +1,6 @@
 """Thin wrapper around ``timm.create_model`` for the classification trio.
 
-Used for EfficientNet-B0, ViT-Small/16, and Swin-Tiny in Phase 1. The constructor lazily
+Used for EfficientNet-B0, ViT-Small/16, and Swin-Tiny. The constructor lazily
 imports ``timm`` so that environments without the ``[cls]`` extras can still import the
 package (for example, the segmentation-only tests).
 """

@@ -1,4 +1,4 @@
-"""Qualitative explainability overlays — Grad-CAM (CNN/EfficientNet, Swin) and attention rollout (ViT).
+"""Qualitative explainability overlays - Grad-CAM (CNN/EfficientNet, Swin) and attention rollout (ViT).
 
 For one architecture this script:
 1. Discovers the seed=0 checkpoint via ``assets/calibration/calibration_<arch>_seed0.json``.
@@ -47,7 +47,7 @@ def _to_display(img: torch.Tensor) -> np.ndarray:
 
 
 def _swin_target_layer(inner: torch.nn.Module) -> torch.nn.Module:
-    """Last LayerNorm of Swin (post the last stage) — best Grad-CAM target for Swin."""
+    """Last LayerNorm of Swin (post the last stage) - best Grad-CAM target for Swin."""
     norm = getattr(inner, "norm", None)
     if norm is not None:
         return norm
@@ -152,7 +152,7 @@ def main(cfg: DictConfig) -> None:
 
     cal_path = cal_dir / f"calibration_{arch}_seed0.json"
     if not cal_path.exists():
-        raise RuntimeError(f"Missing {cal_path} — run eval_calibration first.")
+        raise RuntimeError(f"Missing {cal_path} - run eval_calibration first.")
     ckpt_path = json.loads(cal_path.read_text())["ckpt_path"]
     print(f"Using ckpt: {ckpt_path}")
 
@@ -207,7 +207,7 @@ def main(cfg: DictConfig) -> None:
                 ax.set_title(cls_name, fontsize=10, loc="left")
 
     fig.suptitle(
-        f"{arch} — {'Grad-CAM' if arch in GRADCAM_ARCHS else 'attention rollout'}", y=0.995
+        f"{arch} - {'Grad-CAM' if arch in GRADCAM_ARCHS else 'attention rollout'}", y=0.995
     )
     fig.tight_layout()
     out_path = out_dir / f"{arch}.png"

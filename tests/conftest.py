@@ -1,6 +1,6 @@
 """Shared pytest fixtures.
 
-All fixtures are synthetic — they produce tensors/files that match the expected shapes
+All fixtures are synthetic - they produce tensors/files that match the expected shapes
 and on-disk layout, so the tests work without downloading any real data.
 """
 

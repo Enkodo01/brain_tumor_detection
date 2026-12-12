@@ -1,4 +1,4 @@
-"""Build the Phase 2 segmentation results table from CSVLogger outputs.
+"""Build the segmentation results table from CSVLogger outputs.
 
 Each run wrote ``<dir>/version_0/metrics.csv`` (per-epoch metrics) and
 ``hparams.yaml`` (the resolved Hydra config, logged by src/train.py). We read the
@@ -51,7 +51,7 @@ def _run_info(metrics_csv: Path) -> dict:
 def _fmt(values: list[float]) -> str:
     vals = [v for v in values if not math.isnan(v)]
     if not vals:
-        return "—"
+        return "-"
     if len(vals) == 1:
         return f"{vals[0]:.3f}"
     return f"{statistics.mean(vals):.3f} ± {statistics.pstdev(vals):.3f}"
@@ -96,9 +96,24 @@ def main() -> None:
     metric_keys = [f"val/dice_{r}" for r in REGIONS] + ["val/dice_mean"]
     metric_keys += [f"val/hd95_{r}" for r in REGIONS]
 
-    headers = ["Model", "n", "Dice WT", "Dice TC", "Dice ET", "Dice mean", "HD95 WT", "HD95 TC", "HD95 ET"]
-    lines = ["", "## Results (mean ± std across seeds)", "", "| " + " | ".join(headers) + " |",
-             "|" + "|".join(["---"] * len(headers)) + "|"]
+    headers = [
+        "Model",
+        "n",
+        "Dice WT",
+        "Dice TC",
+        "Dice ET",
+        "Dice mean",
+        "HD95 WT",
+        "HD95 TC",
+        "HD95 ET",
+    ]
+    lines = [
+        "",
+        "## Results (mean ± std across seeds)",
+        "",
+        "| " + " | ".join(headers) + " |",
+        "|" + "|".join(["---"] * len(headers)) + "|",
+    ]
     for model in models:
         group = [r for r in runs if r[0] == model]
         cells = [model, str(len(group))]

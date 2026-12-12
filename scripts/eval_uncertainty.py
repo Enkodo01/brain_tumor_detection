@@ -78,7 +78,7 @@ def _mc_dropout_probs(
 ) -> torch.Tensor | None:
     """Returns (n_samples, N, C) softmax probabilities, or None if the model is deterministic."""
     _enable_stochastic_inference(module)
-    # Verify dropout actually fires — BaselineCNN has neither nn.Dropout nor F.dropout,
+    # Verify dropout actually fires - BaselineCNN has neither nn.Dropout nor F.dropout,
     # so two passes are identical and MC Dropout degenerates to a single deterministic sample.
     probe_x, _ = next(iter(loader))
     probe_x = probe_x.to(device, non_blocking=True)

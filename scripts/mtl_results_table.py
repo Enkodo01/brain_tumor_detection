@@ -1,4 +1,4 @@
-"""Build the Phase 3 MTL results table (classification metrics vs alpha) from CSV logs.
+"""Build the multi-task results table (classification metrics vs alpha) from CSV logs.
 
 Reads the CSVLogger outputs of the MTL sweep, groups completed runs by the auxiliary
 loss weight alpha, and aggregates the final-epoch validation metrics across seeds.
@@ -38,7 +38,7 @@ def _run_info(metrics_csv: Path) -> dict:
 def _fmt(values: list[float], pct: bool = False) -> str:
     vals = [v for v in values if v == v]  # drop nan
     if not vals:
-        return "—"
+        return "-"
     mean = statistics.mean(vals)
     std = statistics.pstdev(vals) if len(vals) > 1 else 0.0
     if pct:

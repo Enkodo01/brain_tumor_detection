@@ -1,4 +1,4 @@
-"""Swin-UNETR for BraTS 2021 segmentation (Phase 2).
+"""Swin-UNETR for BraTS-GLI 2023 segmentation.
 
 Thin factory around MONAI's ``SwinUNETR``. ``feature_size=48`` matches the standard
 BraTS recipe from Hatamizadeh et al. (2022). MONAI is imported lazily so this module

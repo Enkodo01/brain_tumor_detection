@@ -3,7 +3,7 @@
 Reads the per-case Dice CSVs written by scripts/eval_seg.py (same seed-matched val
 cases across models, so the rows are paired) and tests, per region, whether the Dice
 differences between each model pair are significant. Mirrors the McNemar significance
-reporting used for the Phase 1 classification models.
+reporting used for the classification models.
 
 Usage:
     python scripts/seg_significance.py            # reads assets/seg_eval/*_seed0_percase.csv

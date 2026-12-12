@@ -3,7 +3,7 @@
 Run examples
 ------------
 
-    # Phase 0 thin classification slice on CI (synthetic-friendly)
+    # Small classification run for CI (synthetic-friendly)
     python -m src.train experiment=cls_baseline trainer=ci
 
     # Real classification run (needs the Kaggle dataset and a GPU)
@@ -116,7 +116,9 @@ def main(cfg: DictConfig) -> None:
             )
             if not known_teardown_race:
                 raise
-            print(f"[train] DataLoader teardown race ignored (training complete): {msg.splitlines()[0]}")
+            print(
+                f"[train] DataLoader teardown race ignored (training complete): {msg.splitlines()[0]}"
+            )
     finally:
         # Required for Hydra multirun: without an explicit finish(), the next
         # task in the same process can attach to the previous wandb run.

@@ -42,7 +42,7 @@ class _AttentionRecorder:
         self.attn = output.detach()
 
     def attach(self, attention_module: nn.Module) -> None:
-        # Hook the attn_drop module — its input/output is the softmax distribution.
+        # Hook the attn_drop module - its input/output is the softmax distribution.
         self._handle = attention_module.attn_drop.register_forward_hook(self._hook)
 
     def detach(self) -> None:
@@ -64,7 +64,7 @@ def attention_rollout(
         images: (B, C, H, W) normalized inputs.
         discard_ratio: optional fraction of the lowest attention weights per head to
             zero out before rollout (Abnar & Zuidema's pruning trick). 0 = no pruning.
-        head_fusion: how to combine the head dimension before multiplication —
+        head_fusion: how to combine the head dimension before multiplication -
             ``"mean"``, ``"max"``, or ``"min"``.
 
     Returns:
@@ -121,7 +121,7 @@ def attention_rollout(
     side = int(n_patches**0.5)
     if side * side != n_patches:
         raise RuntimeError(
-            f"non-square patch grid ({n_patches} patches) — supply expected H,W explicitly"
+            f"non-square patch grid ({n_patches} patches) - supply expected H,W explicitly"
         )
     grid = cls_to_patches.reshape(bsz, side, side)
     # Per-sample min-max normalization to [0, 1] for visualization.

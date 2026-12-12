@@ -2,7 +2,7 @@
 
 Single learnable scalar ``T``; calibrated probabilities are ``softmax(logits / T)``.
 Fit by L-BFGS on validation NLL with labels fixed. T does not change the argmax, so
-accuracy is unchanged — but ECE typically drops substantially.
+accuracy is unchanged - but ECE typically drops substantially.
 
 Usage::
 

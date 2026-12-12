@@ -1,4 +1,4 @@
-"""LightningModule for BraTS segmentation (Phase 0: 2D thin slice; Phase 2: 3D).
+"""LightningModule for BraTS segmentation (2D slices or 3D volumes).
 
 The label tensor coming in is the raw BraTS NIfTI integer label. The loss and metrics
 operate on a 3-channel binary representation (WT, TC, ET) produced by

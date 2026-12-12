@@ -1,5 +1,5 @@
 """Multi-task model: a shared 2D encoder with a classification head and a U-Net
-segmentation head (Phase 3 MTL study).
+segmentation head (multi-task study).
 
 The EfficientNet encoder body is the representation under test and is **fully shared**.
 Only a thin per-task input projection and the two task heads differ: classification

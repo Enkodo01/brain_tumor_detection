@@ -41,9 +41,9 @@ def aggregate(probs: torch.Tensor) -> dict[str, torch.Tensor]:
     Returns:
         Dict with keys:
             ``mean_probs`` (N, C): ensemble-averaged distribution
-            ``predictive_entropy`` (N,): H[mean_m p_m] — total
-            ``expected_entropy`` (N,): mean_m H[p_m] — aleatoric
-            ``mutual_information`` (N,): predictive_entropy - expected_entropy — epistemic
+            ``predictive_entropy`` (N,): H[mean_m p_m] - total
+            ``expected_entropy`` (N,): mean_m H[p_m] - aleatoric
+            ``mutual_information`` (N,): predictive_entropy - expected_entropy - epistemic
     """
     if probs.dim() != 3:
         raise ValueError(f"expected probs of shape (M,N,C), got {probs.shape}")

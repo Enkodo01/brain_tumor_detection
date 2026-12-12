@@ -3,10 +3,10 @@
 BraTS 2023 reorganized the challenge into sub-cohorts (GLI, MEN, MET, PED, SSA)
 and changed the label scheme from {0, 1, 2, 4} (2020-2021) to {0, 1, 2, 3}:
 
-* 0 — background
-* 1 — necrotic tumor core (NCR)
-* 2 — peritumoral edematous/invaded tissue (ED)
-* 3 — GD-enhancing tumor (ET)
+* 0 - background
+* 1 - necrotic tumor core (NCR)
+* 2 - peritumoral edematous/invaded tissue (ED)
+* 3 - GD-enhancing tumor (ET)
 
 Per the BraTS challenge spec, models are evaluated on three nested regions:
 
@@ -75,7 +75,7 @@ def labels_to_brats_regions(seg: torch.Tensor) -> torch.Tensor:
 
 @dataclass(frozen=True)
 class BraTSCase:
-    """A single BraTS subject, identified by directory name (e.g. ``BraTS2021_00000``)."""
+    """A single BraTS subject, identified by directory name (e.g. ``BraTS-GLI-00000-000``)."""
 
     case_id: str
     modality_paths: dict[str, Path]
@@ -86,7 +86,7 @@ def discover_brats_cases(root: str | Path) -> list[BraTSCase]:
     """Scan a BraTS-GLI 2023 root directory for valid cases.
 
     Each subdirectory ``<root>/<case_id>/`` is expected to contain at minimum
-    ``<case_id>-{t1n,t1c,t2w,t2f}.nii.gz`` (note the dash separator — BraTS 2023
+    ``<case_id>-{t1n,t1c,t2w,t2f}.nii.gz`` (note the dash separator - BraTS 2023
     switched from underscore). The segmentation file ``<case_id>-seg.nii.gz`` is
     optional (test cases lack labels).
 
@@ -194,7 +194,7 @@ def zscore_within_mask(
     """Per-channel Z-score normalization within the non-zero brain mask.
 
     BraTS volumes are already skull-stripped, so the non-zero region of any modality is
-    the brain. This is critical — naïve global [0,1] rescaling discards intensity
+    the brain. This is critical - naïve global [0,1] rescaling discards intensity
     information across patients and tanks performance.
     """
     is_torch = isinstance(volume, torch.Tensor)

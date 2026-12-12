@@ -2,7 +2,7 @@
 
 Composes two existing datamodules (passed in, Hydra-instantiated) and serves a combined
 training stream ``{"cls": ..., "seg": ...}`` via Lightning's ``CombinedLoader``.
-Validation uses the classification val set only — the headline metric is classification.
+Validation uses the classification val set only - the headline metric is classification.
 
 The combined loader is used for *every* alpha (including the alpha=0 baseline) so the
 data pipeline and per-epoch step count are identical across the sweep; only the seg

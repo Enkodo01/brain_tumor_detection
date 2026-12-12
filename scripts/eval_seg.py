@@ -105,7 +105,9 @@ def _save_overlay(img_t1c, gt_reg, pred_reg, out_png: Path) -> None:
         if reg is not None:
             rgb = _region_rgb(reg)
             alpha = (rgb.sum(-1) > 0).astype(np.float32) * 0.5
-            ax.imshow(np.concatenate([rgb, alpha[..., None]], -1).transpose(1, 0, 2), origin="lower")
+            ax.imshow(
+                np.concatenate([rgb, alpha[..., None]], -1).transpose(1, 0, 2), origin="lower"
+            )
         ax.set_title(title)
         ax.axis("off")
     fig.tight_layout()
@@ -157,7 +159,9 @@ def main() -> None:
         w.writeheader()
         w.writerows(rows)
     means = {r: np.nanmean([row[f"dice_{r}"] for row in rows]) for r in REGIONS}
-    print(f"[eval] saved {out_csv}  mean Dice: " + ", ".join(f"{r}={means[r]:.3f}" for r in REGIONS))
+    print(
+        f"[eval] saved {out_csv}  mean Dice: " + ", ".join(f"{r}={means[r]:.3f}" for r in REGIONS)
+    )
 
 
 if __name__ == "__main__":

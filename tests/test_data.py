@@ -65,7 +65,7 @@ def test_zscore_within_mask_only_normalizes_nonzero_region() -> None:
     out = zscore_within_mask(arr)
     # Outside the mask (zeros) stays zero.
     assert torch.allclose(out[0, 0], torch.zeros(5))
-    # Inside the mask is Z-scored — mean ≈ 0.
+    # Inside the mask is Z-scored - mean ≈ 0.
     mask = arr[0] > 0
     assert abs(out[0][mask].mean().item()) < 1e-5
     # All-zero channel survives.

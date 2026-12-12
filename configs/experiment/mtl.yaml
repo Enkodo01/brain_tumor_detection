@@ -1,5 +1,5 @@
 # @package _global_
-# Phase 3 MTL headline: shared encoder, classification + auxiliary segmentation.
+# Multi-task study: shared encoder, classification + auxiliary segmentation.
 # Sweep alpha to get the baseline (alpha=0) and the ablation, e.g.:
 #   python -m src.train -m experiment=mtl model.alpha=0,0.1,0.5,1.0 seed=0,1,2 logger=csv_wandb
 defaults:

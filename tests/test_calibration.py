@@ -20,7 +20,7 @@ def _make_overconfident_logits(
     seed: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Return (logits, labels) where the model is correct ~75% of the time but the
-    probabilities are pegged near 1 (i.e. overconfident — large ECE before calibration)."""
+    probabilities are pegged near 1 (i.e. overconfident - large ECE before calibration)."""
     rng = np.random.default_rng(seed)
     n = n_per_class * n_classes
     labels = np.repeat(np.arange(n_classes), n_per_class)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the Phase 1 classification sweep: 4 architectures × 3 seeds.
+# Run the classification sweep: 4 architectures × 3 seeds.
 #
 # Usage:
 #   bash scripts/run_cls_sweep.sh                  # uses logger=csv

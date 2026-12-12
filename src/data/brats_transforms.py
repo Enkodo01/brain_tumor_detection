@@ -1,4 +1,4 @@
-"""MONAI transform pipelines for BraTS 2021.
+"""MONAI transform pipelines for BraTS-GLI 2023.
 
 The MONAI imports are deferred to function bodies so that this module can be imported
 in CI without the ``[seg]`` extras installed (tests use synthetic tensors directly).
@@ -64,7 +64,7 @@ def train_transforms(
 
 
 def val_transforms() -> Any:
-    """Validation pipeline: load → stack → normalize. No crop — sliding-window inference handles that."""
+    """Validation pipeline: load → stack → normalize. No crop - sliding-window inference handles that."""
     from monai.transforms import (
         Compose,
         ConcatItemsd,

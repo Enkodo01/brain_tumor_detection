@@ -1,4 +1,4 @@
-"""Tests for the Phase 3 multi-task model and module."""
+"""Tests for the multi-task model and module."""
 
 from __future__ import annotations
 

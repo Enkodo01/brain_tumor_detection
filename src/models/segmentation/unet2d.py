@@ -1,4 +1,4 @@
-"""2D U-Net for the Phase 0 thin segmentation slice (single MRI slice → 3-region mask).
+"""2D U-Net for slice-wise segmentation (single MRI slice → 3-region mask).
 
 Kept as a thin factory around MONAI's ``UNet`` so that the model configuration lives
 in Hydra YAML and the code stays declarative. MONAI is imported lazily for the same

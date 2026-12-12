@@ -1,4 +1,4 @@
-"""A small 3-layer CNN trained from scratch — the no-pretraining baseline row.
+"""A small 3-layer CNN trained from scratch - the no-pretraining baseline row.
 
 Simple by design (16 → 32 → 64 filters, ReLU, max-pool, FC-128 head) to contrast with
 the ImageNet-pretrained backbones in the headline table. Augmentation is not part of the

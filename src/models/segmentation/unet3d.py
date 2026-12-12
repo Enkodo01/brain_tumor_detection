@@ -1,4 +1,4 @@
-"""3D U-Net for BraTS 2021 segmentation (Phase 2).
+"""3D U-Net for BraTS-GLI 2023 segmentation.
 
 Thin factory around MONAI's ``UNet`` with ``spatial_dims=3``. Same shape conventions
 as the 2D variant (4 input channels = stacked modalities, 3 output channels = WT/TC/ET

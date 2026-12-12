@@ -1,4 +1,4 @@
-"""Forward-pass / metric tests for the BraTS segmentation models (Phase 2).
+"""Forward-pass / metric tests for the BraTS segmentation models.
 
 These exercise the MONAI-backed code paths and are skipped automatically in
 environments without the ``[seg]`` extras installed.

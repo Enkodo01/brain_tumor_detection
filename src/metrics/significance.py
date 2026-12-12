@@ -1,11 +1,11 @@
 """Statistical significance tests for paired classifier and segmenter comparison.
 
 Why these specifically:
-* **McNemar** (exact mid-P) — the standard paired test for two classifiers on the same
+* **McNemar** (exact mid-P) - the standard paired test for two classifiers on the same
   test set. Operates on the 2×2 contingency of (model A correct?) × (model B correct?).
-* **Paired bootstrap** — non-parametric CI / p-value for any metric (accuracy, F1) that
+* **Paired bootstrap** - non-parametric CI / p-value for any metric (accuracy, F1) that
   is a function of pairs (y_true, y_pred_A, y_pred_B).
-* **Paired Wilcoxon signed-rank** — used in Phase 2 for per-case Dice differences.
+* **Paired Wilcoxon signed-rank** - used for per-case Dice differences in segmentation.
 """
 
 from __future__ import annotations

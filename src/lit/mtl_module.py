@@ -1,9 +1,9 @@
-"""LightningModule for the Phase 3 MTL study.
+"""LightningModule for the multi-task study.
 
 Trains a shared-encoder model on two tasks at once: 4-class Kaggle classification
 (primary) and BraTS 2D tumor segmentation (auxiliary). Each training step consumes a
 combined batch ``{"cls": (x, y), "seg": {"image", "label"}}`` and optimizes
-``L = L_cls + alpha * L_seg``. Validation reports classification metrics only — the
+``L = L_cls + alpha * L_seg``. Validation reports classification metrics only - the
 research question is whether the auxiliary task improves classification.
 
 ``alpha = 0`` is the classification-only baseline: identical data pipeline and schedule,
