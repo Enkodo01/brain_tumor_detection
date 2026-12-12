@@ -1,64 +1,40 @@
-# Model Card — Brain Tumor MRI: Classification, Segmentation, and Multi-Task Study
+# Model card: brain tumor MRI classification, segmentation and multi-task models
 
-This card covers the models trained in this repository. It is a **research showcase**;
-none of these models are clinically validated.
+The models of this repository are research experiments. None is clinically validated.
 
-## Overview
+## Models
 
 | Family | Task | Models | Data |
 |---|---|---|---|
-| Classification | 4-class brain MRI (glioma / meningioma / no-tumor / pituitary) | Baseline CNN, EfficientNet-B0, ViT-Small/16, Swin-Tiny | Kaggle Brain Tumor MRI |
-| Segmentation | 3 nested tumor regions (WT / TC / ET) | 2D U-Net, 3D U-Net, Swin-UNETR (MONAI) | BraTS-GLI 2023 |
-| Multi-task | shared-encoder classification + auxiliary segmentation | EfficientNet-B0 encoder + cls head + U-Net decoder | Kaggle (cls) + BraTS-GLI 2023 (seg) |
+| Classification | 4 classes (glioma, meningioma, no tumor, pituitary) | baseline CNN, EfficientNet-B0, ViT-Small/16, Swin-Tiny | Kaggle Brain Tumor MRI |
+| Segmentation | 3 nested regions (whole tumor, tumor core, enhancing tumor) | 2D U-Net, 3D U-Net, Swin-UNETR (MONAI) | BraTS-GLI 2023 |
+| Multi-task | classification with an auxiliary segmentation head | EfficientNet-B0 encoder, classification head, U-Net decoder | Kaggle and BraTS-GLI 2023 |
 
 ## Intended use
 
-- **In scope:** ML research and education — benchmarking architectures, calibration and
-  uncertainty methods, and multi-task learning on brain MRI; a reproducible reference.
-- **Out of scope (do not use for):** any clinical, diagnostic, or triage decision. The
-  models have no regulatory clearance, are trained on public research datasets with their
-  own population biases, and were evaluated only on held-out splits of those same datasets.
+- In scope: research and teaching on architectures, calibration, uncertainty and multi-task learning for brain MRI.
+- Out of scope: any clinical, diagnostic or triage decision. The models have no regulatory clearance, were trained on public research datasets with their own population biases, and were only evaluated on splits of those same datasets.
 
 ## Training data
 
-- **Kaggle Brain Tumor MRI** — 2D slices, four classes, predefined Training/Testing
-  folders. The Training split contains near-duplicate slices, so validation accuracy
-  (random split of Training) is optimistic; the held-out Testing folder is the honest
-  measure. Images are ImageNet-normalized 3-channel at 224 px.
-- **BraTS-GLI 2023** — 1,251 multimodal (t1n/t1c/t2w/t2f) adult-glioma volumes with expert
-  segmentations; labels {0,1,2,3}. Foreground-cropped and z-scored per channel. The 2D
-  models/MTL train on axial slices; metrics are computed on full 3D volumes.
-- Datasets are **not redistributed** here (Kaggle license; BraTS data use agreement). See
-  `data/README.md` for retrieval.
+- **Kaggle Brain Tumor MRI**: 2D slices in four classes, with `Training` (5,600 images) and `Testing` (1,600) folders and no patient identifiers. `Training` contains 171 exact copies of its own images, and about a third of `Testing` are copies of `Training` images (see below). Images are resized to 224 px and normalized with ImageNet statistics; the baseline CNN uses 128 px.
+- **BraTS-GLI 2023**: 1,251 adult glioma volumes with 4 sequences (t1n, t1c, t2w, t2f) and expert labels {0, 1, 2, 3}, cropped to the brain and z-scored per channel. The 2D models and the multi-task model train on axial slices; metrics are computed on full volumes.
+- The data is not redistributed here (Kaggle license, BraTS data use agreement).
 
-## Evaluation & key results
+## Results
 
-All results are 3-seed mean ± std on held-out data.
+Mean ± std over 3 seeds.
 
-- **Classification (test set):** Swin-Tiny 96.3% acc / 0.044 ECE; temperature scaling
-  reduces ECE up to 3.7×. Top pretrained architectures are statistically tied (McNemar).
-- **Segmentation (val, Dice):** Swin-UNETR 0.894 mean Dice > 3D U-Net 0.858 > 2D U-Net
-  0.775; all pairwise gaps significant (paired Wilcoxon, p < 1e-13). 2D's HD95 is far
-  worse (~61 mm vs ~9 mm) due to 3D-inconsistent per-slice predictions.
-- **Multi-task (test set):** an auxiliary segmentation loss at α = 0.1 cuts classification
-  ECE ~30% (0.054 → 0.038) with no significant accuracy change (95.6% → 94.9%, overlapping
-  CIs). Calibration follows an inverted-U in α. **Auxiliary segmentation acts as a
-  calibration regularizer.**
+- **Classification**: Swin-Tiny reaches 96.2% accuracy on the full test set, 94.8% without the test images copied from `Training` and 89.9% without the neighbouring slices of training scans. The ranking (pretrained models above the baseline, Swin-Tiny and ViT-Small tied, both above EfficientNet-B0) holds on every test set. Temperature scaling lowers the ECE on the full test set but raises it on the images without a near copy.
+- **Segmentation** (validation cases): mean Dice 0.894 for Swin-UNETR, 0.858 for the 3D U-Net and 0.775 for the 2D U-Net; all pairwise differences are significant (paired Wilcoxon, p < 1e-13). The 2D U-Net has a much larger HD95 (about 65 mm against 6 to 11 mm), due to isolated false positives on slices far from the tumor.
+- **Multi-task**: the auxiliary segmentation loss lowers the ECE on the full test set (0.054 to 0.038 at α = 0.1) but not without the copied images, and it lowers accuracy by 0.7 to 0.9 points. There is no evidence that it helps the classifier.
 
-## Limitations & ethical considerations
+## Limitations
 
-- **Calibration, not accuracy:** the MTL benefit is improved confidence calibration; it
-  does not raise accuracy, and α must be tuned (large α erodes the gain).
-- **Cross-dataset MTL:** classification (Kaggle) and segmentation (BraTS) use different
-  cohorts; the shared encoder transfers tumor-relevant features rather than learning joint
-  labels on the same images.
-- **Dataset bias / leakage:** both datasets are public research sets with unknown scanner,
-  demographic, and acquisition biases; Kaggle Training near-duplicates inflate validation
-  metrics (handled by reporting held-out Testing numbers).
-- **No clinical validity, no external validation, no fairness audit.** Not for medical use.
+- **Leakage in the Kaggle split**: test accuracies on the full test set are inflated by copies of training images, and calibration measured there does not transfer to new scans. The tables of the README report all classification metrics with and without these images.
+- **No patient-level split** is possible on the Kaggle data, and the two tasks of the multi-task model come from different patients.
+- **Unknown biases**: both datasets are public research sets with unknown scanner, demographic and acquisition biases. There is no external validation and no fairness audit.
 
 ## Reproducibility
 
-Hydra configs + 3-seed sweeps + pinned dependencies; per-phase commands in the
-[README](README.md). Significance via McNemar (classification) and paired Wilcoxon
-(segmentation). Determinism enabled (`torch.use_deterministic_algorithms`).
+Hydra configs, 3 seeds per setting, pinned dependencies in `requirements.lock.txt`, deterministic cuDNN, and the commands of the [README](README.md). Significance tests: McNemar for classification, paired Wilcoxon for segmentation.
