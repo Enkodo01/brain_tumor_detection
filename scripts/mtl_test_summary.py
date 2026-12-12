@@ -1,12 +1,13 @@
-"""Summarize the MTL held-out test results: acc + ECE vs alpha, and McNemar significance.
+"""Summarize the MTL test results: acc + ECE vs alpha, and McNemar significance.
 
 Reads the per-sample test CSVs written by scripts/eval_mtl_test.py
 (assets/mtl_eval/<tag>_seed<seed>_test.csv) and produces:
   * a test-set table (accuracy + 15-bin top-label ECE, 3-seed mean ± std per alpha)
   * paired McNemar tests of baseline (alpha=0) vs each MTL alpha, per seed.
 
-The Testing split has no near-duplicate leakage with Training, so these are the honest
-numbers (unlike the optimistic validation metrics).
+These numbers are on the full Testing split, about a third of which are copies of Training
+images (see scripts/find_test_duplicates.py). scripts/dedup_summary.py gives the same metrics
+without them.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ def main() -> None:
         runs.setdefault(alpha, {})[seed] = _load(path)
 
     alphas = sorted(runs)
-    print("## Held-out test set — accuracy + ECE vs alpha (3-seed mean ± std)\n")
+    print("## Full test set: accuracy and ECE vs alpha (3-seed mean ± std)\n")
     print("| alpha | n | Test acc (%) | Test ECE |")
     print("|---|---|---|---|")
     table_lines = []
@@ -69,14 +70,14 @@ def main() -> None:
 
         def _fmt(v, pct=False):
             m = statistics.mean(v)
-            s = statistics.pstdev(v) if len(v) > 1 else 0.0
+            s = statistics.stdev(v) if len(v) > 1 else 0.0
             return f"{100 * m:.1f} ± {100 * s:.1f}" if pct else f"{m:.4f} ± {s:.4f}"
 
         line = f"| {label} | {len(accs)} | {_fmt(accs, pct=True)} | {_fmt(eces)} |"
         print(line)
         table_lines.append(line)
 
-    print("\n## McNemar: baseline (alpha=0) vs MTL, per seed (exact, two-sided)\n")
+    print("\n## McNemar: alpha=0 vs MTL, per seed (exact, two-sided)\n")
     print("| alpha | seed | b (base✓/mtl✗) | c (base✗/mtl✓) | p |")
     print("|---|---|---|---|---|")
     mcnemar_lines = []
@@ -96,10 +97,10 @@ def main() -> None:
 
     out = EVAL_DIR / "test_summary.md"
     out.write_text(
-        "## Held-out test set — accuracy + ECE vs alpha (3-seed mean ± std)\n\n"
+        "## Full test set: accuracy and ECE vs alpha (3-seed mean ± std)\n\n"
         "| alpha | n | Test acc (%) | Test ECE |\n|---|---|---|---|\n"
         + "\n".join(table_lines)
-        + "\n\n## McNemar: baseline vs MTL, per seed (exact, two-sided)\n\n"
+        + "\n\n## McNemar: alpha=0 vs MTL, per seed (exact, two-sided)\n\n"
         "| alpha | seed | b (base✓/mtl✗) | c (base✗/mtl✓) | p |\n|---|---|---|---|---|\n"
         + "\n".join(mcnemar_lines)
         + "\n"

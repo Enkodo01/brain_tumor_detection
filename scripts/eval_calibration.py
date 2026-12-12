@@ -1,8 +1,8 @@
 """Post-hoc temperature scaling evaluation.
 
 Loads a trained Lightning checkpoint, fits a single-parameter temperature on the
-validation set, then reports ECE before/after on the held-out test set and saves
-a reliability diagram.
+validation set, then reports ECE before/after on the test set and saves a reliability
+diagram and the per-image test predictions (used by scripts/dedup_summary.py).
 
 Usage
 -----
@@ -18,6 +18,7 @@ Hydra rebuilds the right module from the same config used during training.
 
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def _collect_logits(
     module: torch.nn.Module, loader: torch.utils.data.DataLoader, device: torch.device
 ):
     """Use ``no_grad`` (not ``inference_mode``) so the collected tensors can later
-    flow through the TemperatureScaler — which has a grad-requiring parameter and
+    flow through the TemperatureScaler - which has a grad-requiring parameter and
     so triggers autograd even at eval time. Inference-mode tensors are rejected
     by that path."""
     module.eval()
@@ -74,7 +75,7 @@ def main(cfg: DictConfig) -> None:
     missing, unexpected = module.load_state_dict(state["state_dict"], strict=False)
     if any("model." in k for k in missing):
         raise RuntimeError(
-            f"Checkpoint architecture mismatch — missing model weights: {missing[:5]}"
+            f"Checkpoint architecture mismatch - missing model weights: {missing[:5]}"
         )
 
     device = _pick_device()
@@ -107,6 +108,16 @@ def main(cfg: DictConfig) -> None:
         title=f"{tag}: ECE {ece_before:.3f} -> {ece_after:.3f} (T={temperature:.2f})",
         save_path=plot_path,
     )
+
+    pred_path = out_dir / f"test_predictions_{tag}.csv"
+    with open(pred_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["idx", "label", "pred", "correct", "conf", "conf_ts"])
+        conf, pred = probs_before.max(dim=-1)
+        conf_ts = probs_after.max(dim=-1).values
+        for i in range(test_labels.numel()):
+            y, p = int(test_labels[i]), int(pred[i])
+            writer.writerow([i, y, p, int(y == p), f"{conf[i]:.4f}", f"{conf_ts[i]:.4f}"])
 
     summary = {
         "tag": tag,

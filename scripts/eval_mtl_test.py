@@ -2,8 +2,8 @@
 
 Reconstructs the model from the run's hparams.yaml, runs the classification head over
 the Testing split, and writes test accuracy + ECE plus per-sample predictions (for a
-downstream McNemar test). The Testing set has no near-duplicate leakage with Training,
-so this is the honest accuracy/calibration measure (val is optimistic).
+downstream McNemar test). About a third of the Testing images are copies of Training
+images; scripts/dedup_summary.py reports the metrics without them.
 
 Usage:
     KAGGLE_BRAIN_ROOT=/workspace/data python scripts/eval_mtl_test.py <ckpt>
@@ -56,7 +56,9 @@ def main() -> None:
     import os
 
     root = args.root or os.environ.get("KAGGLE_BRAIN_ROOT", "dataset")
-    dm = KaggleClsDataModule(root=root, eval_transform=eval_transforms(args.img_size), num_workers=4)
+    dm = KaggleClsDataModule(
+        root=root, eval_transform=eval_transforms(args.img_size), num_workers=4
+    )
     dm.setup("test")
     loader = dm.test_dataloader()
 
@@ -73,7 +75,13 @@ def main() -> None:
             confs = probs.max(dim=1).values.tolist()
             for yi, pi, conf in zip(y.tolist(), preds.tolist(), confs, strict=True):
                 rows.append(
-                    {"idx": idx, "label": yi, "pred": pi, "correct": int(yi == pi), "conf": round(conf, 4)}
+                    {
+                        "idx": idx,
+                        "label": yi,
+                        "pred": pi,
+                        "correct": int(yi == pi),
+                        "conf": round(conf, 4),
+                    }
                 )
                 idx += 1
 
@@ -86,7 +94,9 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=["idx", "label", "pred", "correct", "conf"])
         w.writeheader()
         w.writerows(rows)
-    print(f"[eval] {tag} seed={seed}: test_acc={test_acc:.4f}  test_ece={test_ece:.4f}  (n={len(rows)})")
+    print(
+        f"[eval] {tag} seed={seed}: test_acc={test_acc:.4f}  test_ece={test_ece:.4f}  (n={len(rows)})"
+    )
     print(f"[saved] {out}")
 
 

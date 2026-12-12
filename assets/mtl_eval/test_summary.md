@@ -1,13 +1,13 @@
-## Held-out test set — accuracy + ECE vs alpha (3-seed mean ± std)
+## Full test set: accuracy and ECE vs alpha (3-seed mean ± std)
 
 | alpha | n | Test acc (%) | Test ECE |
 |---|---|---|---|
-| 0.0 (baseline) | 3 | 95.6 ± 0.3 | 0.0541 ± 0.0030 |
-| 0.1 | 3 | 94.9 ± 1.1 | 0.0380 ± 0.0047 |
-| 0.5 | 3 | 94.7 ± 0.8 | 0.0453 ± 0.0015 |
-| 1.0 | 3 | 94.9 ± 0.5 | 0.0446 ± 0.0078 |
+| 0.0 (baseline) | 3 | 95.6 ± 0.3 | 0.0541 ± 0.0037 |
+| 0.1 | 3 | 94.9 ± 1.3 | 0.0380 ± 0.0057 |
+| 0.5 | 3 | 94.7 ± 1.0 | 0.0453 ± 0.0018 |
+| 1.0 | 3 | 94.9 ± 0.6 | 0.0446 ± 0.0096 |
 
-## McNemar: baseline vs MTL, per seed (exact, two-sided)
+## McNemar: alpha=0 vs MTL, per seed (exact, two-sided)
 
 | alpha | seed | b (base✓/mtl✗) | c (base✗/mtl✓) | p |
 |---|---|---|---|---|

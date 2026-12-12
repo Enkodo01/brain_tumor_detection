@@ -1,11 +1,11 @@
 {
   "tag": "baseline_seed2",
   "ckpt_path": "outputs_runpod/wandb/brain-tumor-detection/nekb7fc2/checkpoints/epoch=29-step=4200.ckpt",
-  "temperature": 1.3133751153945923,
+  "temperature": 1.4426157474517822,
   "n_val": 1120,
   "n_test": 1600,
   "test_ece_before": 0.07238345462828874,
-  "test_ece_after": 0.06789390835911041,
+  "test_ece_after": 0.06589099820703267,
   "test_acc_before": 0.9162499904632568,
   "test_acc_after": 0.9162499904632568,
   "reliability_plot": "assets/calibration/reliability_baseline_seed2.png",
