@@ -2,9 +2,12 @@
 
 [![ci](https://github.com/Enkodo01/brain_tumor_detection/actions/workflows/ci.yml/badge.svg)](https://github.com/Enkodo01/brain_tumor_detection/actions/workflows/ci.yml)
 
-**Question.** Does an auxiliary tumor segmentation head (trained on BraTS) make a brain MRI tumor classifier (trained on the Kaggle 4-class set) better calibrated or more accurate?
+Brain MRI classification, segmentation and multi-task learning, each with 3 seeds and paired significance tests. The main findings:
 
-**Answer: not reliably.** On the full Kaggle test set, the auxiliary head lowers the expected calibration error (ECE) from 0.054 to 0.038. But about a third of that test set are copies of training images. Without them, the gap is within the noise between seeds (0.046 against 0.039), and without the neighbouring slices of the same scans it reverses (0.041 against 0.061). Accuracy drops by 0.7 to 0.9 points.
+- **A third of the Kaggle test set is copied from its training set.** The popular Kaggle Brain Tumor MRI set has no patient identifiers, and 514 of its 1,600 test images are copies of training images (re-encoded, resized or with another contrast), many more being neighbouring slices of the same scans. On images without a close match in training, the classifiers lose 6 to 12 points of accuracy ([details](#duplicates-in-the-kaggle-test-set)).
+- **The leak can create a result.** An auxiliary tumor segmentation head (trained on BraTS) seems to make the classifier better calibrated: the expected calibration error (ECE) drops from 0.054 to 0.038 on the full test set. Without the copied images the gap is within the noise between seeds (0.046 against 0.039), and without the neighbouring slices it reverses (0.041 against 0.061), while accuracy drops by 0.7 to 0.9 points ([details](#multi-task-learning)).
+- **Temperature scaling does not transfer to new scans.** Fitted on a validation split that shares the duplicates, it divides the ECE of the pretrained models by 1.8 to 3 on the full test set, but raises it, up to twice, on the images without a near copy.
+- **Volumetric context matters for segmentation.** On BraTS-GLI 2023, Swin-UNETR reaches a mean Dice of 0.894 against 0.858 for a 3D U-Net and 0.775 for a 2D U-Net, whose 95th percentile Hausdorff distance is 5 to 12 times larger.
 
 The repository contains three studies in PyTorch Lightning with Hydra configs, each with 3 seeds:
 
