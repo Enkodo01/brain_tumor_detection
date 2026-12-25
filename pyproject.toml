@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "brain-tumor-detection"
 version = "0.1.0"
-description = "A multi-task learning study on brain MRI: classification (Kaggle 4-class) + segmentation (BraTS 2021)."
+description = "A multi-task learning study on brain MRI: classification (Kaggle 4-class) + segmentation (BraTS 2023)."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
 license = { text = "MIT" }

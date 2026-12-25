@@ -7,7 +7,8 @@ combined batch ``{"cls": (x, y), "seg": {"image", "label"}}`` and optimizes
 research question is whether the auxiliary task improves classification.
 
 ``alpha = 0`` is the classification-only baseline: identical data pipeline and schedule,
-seg loss simply switched off, so the comparison isolates the auxiliary task.
+seg loss simply switched off. For alpha > 0 the BraTS slices also update the encoder's
+BatchNorm statistics, so the comparison does not isolate the auxiliary loss.
 """
 
 from __future__ import annotations
