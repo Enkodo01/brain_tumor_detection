@@ -99,7 +99,7 @@ Grad-CAM (Selvaraju et al., 2017) for the CNNs and Swin-Tiny, attention rollout 
 | **ViT-Small/16 (attention rollout)** | **Swin-Tiny** |
 | ![](assets/qual/vit.png) | ![](assets/qual/swin.png) |
 
-The baseline often looks at the edge of the image for glioma. The EfficientNet-B0 maps are strongest on the right edge and in the corners, outside the brain, with almost the same pattern on every image. This may come from the layer used for Grad-CAM or from a border shortcut; I have not resolved it yet. The Swin-Tiny maps cover the brain and, for the three meningiomas, the tumor itself. They are blurry because the last stage only has 7 × 7 positions. All the images shown are correctly classified, and three per class are too few to say more.
+The baseline maps are scattered and often outside the brain. The EfficientNet-B0 maps are strongest on the right edge and in the corners, outside the brain, with almost the same pattern on every image. This may come from the layer used for Grad-CAM or from a border shortcut; I have not resolved it yet. The Swin-Tiny maps cover the brain and, for the three meningiomas, the tumor itself. They are blurry because the last stage only has 7 × 7 positions. All the images shown are correctly classified, and three per class are too few to say more.
 
 ## Segmentation
 
@@ -125,7 +125,7 @@ The Dice of this table is MONAI's `DiceMetric` logged during validation, which s
 | 3D U-Net | 0.919 / 0.901 / 0.854 | 0.904 / 0.869 / 0.783 |
 | Swin-UNETR | 0.937 / 0.911 / 0.884 | 0.925 / 0.899 / 0.830 |
 
-There is no separate test set either, and some settings, such as the learning rate of the 3D U-Net, were tuned on these validation cases. A split by patient with a held-out test set is the next fix.
+There is no separate test set either, and some settings, such as the learning rate of the 3D U-Net, were tuned on these validation cases. The learning rates also differ between models (1e-3, 3e-4 and 1e-4 for the 2D U-Net, the 3D U-Net and Swin-UNETR). A split by patient with a held-out test set is the next fix.
 
 One validation case, each panel showing T1c, ground truth and prediction (enhancing tumor red, tumor core green, whole tumor blue):
 
